@@ -1,0 +1,2 @@
+# GitHub does not know the language, and Rust comes close.
+*.sky linguist-language=Rust
