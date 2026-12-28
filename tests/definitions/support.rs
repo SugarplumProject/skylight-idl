@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use skylight_idl::checks::check;
+use skylight_idl::checks::{check, check_all};
 use skylight_idl::decode::{Call, read_vector};
 use skylight_idl::definitions::{Bytes, Definitions, Table};
 use skylight_idl::diagnostic::Diagnostic;
@@ -118,7 +118,16 @@ impl Set {
 
     /// Everything that is wrong, as `path: message`.
     pub(crate) fn problems(&self) -> Vec<String> {
-        self.load().err().unwrap_or_default()
+        let (definitions, table) = match self.load() {
+            Ok(loaded) => loaded,
+            Err(problems) => return problems,
+        };
+        let problems = check_all(&definitions, &table);
+        let shown = problems.iter().flat_map(|(source, errors)| {
+            assert!(!errors.is_empty());
+            errors.iter().map(|error| shown(source.name(), error))
+        });
+        shown.collect()
     }
 }
 

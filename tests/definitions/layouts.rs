@@ -25,6 +25,11 @@ fn pairs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 }
 
 #[test]
+fn good_definitions_have_no_problems() {
+    assert_eq!(Set::new().problems(), [""; 0]);
+}
+
+#[test]
 fn offsets_follow_from_order_and_types() {
     let wanted = pairs(&[
         ("header", "0"),
@@ -191,6 +196,37 @@ fn a_type_in_words() {
             "`Region` is a `blob`, whose size varies"
         );
     });
+}
+
+#[test]
+fn a_type_can_not_be_a_part_of_itself() {
+    let around = |name: &str, inner: &str| {
+        format!("/// A.\n#[binary]\nstruct {name} {{ #[binary] a: {inner} }}\n")
+    };
+    let problems = Set::new()
+        .with("types/One.sky", &around("One", "Two"))
+        .with("types/Two.sky", &around("Two", "One"))
+        .problems();
+    assert_eq!(
+        problems,
+        [
+            "types/One.sky: `One` is a part of itself",
+            "types/Two.sky: `One` is a part of itself",
+        ]
+    );
+}
+
+#[test]
+fn a_size_can_be_too_large() {
+    let path = "routines/things/GetPoints.sky";
+    for times in ["1073741824", "18446744073709551615"] {
+        let set = Set::new().replace(path, "[u32; 2]", &format!("[u32; {times}]"));
+        let problems = set.problems();
+        assert!(
+            problems.contains(&format!("{path}: this is larger than 4294967295 bytes")),
+            "{problems:?}"
+        );
+    }
 }
 
 #[test]

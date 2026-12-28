@@ -1,5 +1,9 @@
 //! What a file that can be read may still have wrong (C2). These checks need nothing but the file, and report all they find.
 
+mod together;
+
+pub use together::check_all;
+
 use std::collections::BTreeMap;
 
 use crate::ast::{

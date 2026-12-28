@@ -127,7 +127,7 @@ impl<'a> Message<'a> {
 }
 
 /// The fields of a message as they are written.
-fn written(routine: &Routine, way: Way) -> impl Iterator<Item = &Field> {
+pub(crate) fn written(routine: &Routine, way: Way) -> impl Iterator<Item = &Field> {
     let fields = match way {
         Way::Request => routine.request(),
         Way::Reply => routine.reply(),

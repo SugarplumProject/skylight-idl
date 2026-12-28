@@ -1,4 +1,4 @@
-//! The formats: how their examples are read.
+//! The formats: how their examples are read, and what can be wrong with them.
 
 use std::collections::BTreeSet;
 
@@ -6,7 +6,13 @@ use skylight_idl::decode::{FormatPiece, examples, read_format};
 use skylight_idl::layout::{Layouts, Place};
 use skylight_idl::value::Value;
 
-use crate::support::{Set, bytes, list, text, with_layouts};
+use crate::support::{Set, broken, bytes, list, text, with_layouts};
+
+const EVENT: &str = "formats/Event.sky";
+const REGION: &str = "formats/Region.sky";
+const STREAM: &str = "formats/EventStream.sky";
+const NOTIFICATION: &str = "formats/Notification.sky";
+const BOARD: &str = "formats/Board.sky";
 
 /// The bytes of a format's only example.
 #[track_caller]
@@ -197,4 +203,136 @@ fn a_page_has_gaps() {
             ]
         );
     });
+}
+
+#[test]
+fn mistakes_are_problems() {
+    broken(
+        "formats/Wakeup.sky",
+        "message Wakeup",
+        "letter Wakeup",
+        "Wakeup.sky: ",
+    );
+    broken(REGION, "from server, client", "from me", "Region.sky: ");
+    broken(
+        REGION,
+        "[\"Each band\"]",
+        "[\"Each hand\"]",
+        "no layout \"Each hand\" in this file",
+    );
+    broken(REGION, "#[recorded] x", "#[sure] x", "no attribute `sure`");
+    broken(
+        EVENT,
+        "type: EventType",
+        "type: u64",
+        "field 55 has 1 u32, and its definition says 1 u64",
+    );
+    broken(
+        EVENT,
+        "lines: i32 = 11",
+        "lines: i32 = 55",
+        "the field 55 is there twice",
+    );
+    broken(
+        STREAM,
+        "SizeOf<record>",
+        "SizeOf<rest>",
+        "no other field `rest`",
+    );
+    broken(
+        NOTIFICATION,
+        "It counts up.",
+        "0 in every sample.",
+        "the values that were seen go in `seen`",
+    );
+    broken(
+        NOTIFICATION,
+        "/// It counts up.\n",
+        "",
+        "it needs a `///` text, `unknown`, values, or a type",
+    );
+    broken(
+        BOARD,
+        "offset = 0x18",
+        "offset = 0x14",
+        "`count` starts before the field in front of it ends",
+    );
+    broken(
+        BOARD,
+        "size: 0x40",
+        "size: 0x18",
+        "the fields end at 28, and there are 24 bytes",
+    );
+    broken(
+        BOARD,
+        "GetBoard.board",
+        "GetBoards.board",
+        "`GetBoards.board` is no port in a reply",
+    );
+    broken(
+        BOARD,
+        "GetBoard.board",
+        "GetEvents.events",
+        "`GetEvents.events` is no port in a reply",
+    );
+    broken(
+        EVENT,
+        "#[recorded] key: u32",
+        "#[recorded] _: u32",
+        "only an `unknown` field can be without a name",
+    );
+    broken(EVENT, "text: [u32]", "text: [Mood]", "no type `Mood`");
+    broken(
+        EVENT,
+        "\"GetEvents.both\"",
+        "\"GetEvents.none\"",
+        "`GetEvents.none` is no vector with one piece of memory",
+    );
+    broken(
+        EVENT,
+        "\"GetEvents.both\"",
+        "\"GetThing.seven\"",
+        "`GetThing.seven` is no vector with one piece of memory",
+    );
+    broken(
+        STREAM,
+        "record: bytes",
+        "record: u32",
+        "has other fields than a kind, a length and a record",
+    );
+    broken(
+        REGION,
+        "#[recorded] y:",
+        "#[recorded] why:",
+        "can't read the example `box`: no field `y`",
+    );
+    broken(
+        NOTIFICATION,
+        "rest: bytes",
+        "rest: u32",
+        "it ends before `rest` does",
+    );
+    broken(
+        NOTIFICATION,
+        "rest: bytes",
+        "rest: u8",
+        "does not cover all of its 10 bytes",
+    );
+}
+
+#[test]
+fn the_fields_of_a_stream_have_an_order() {
+    let set = Set::new();
+    let text = set.text(STREAM);
+    let record = "        /// The event or the notification.\n        #[recorded] record: bytes,\n";
+    assert!(text.contains(record), "{text}");
+    let without = text.replacen(record, "", 1);
+    let start = "layout \"Each record\" {\n";
+    let swapped = without.replacen(start, &format!("{start}{record}"), 1);
+    let problems = set.with(STREAM, &swapped).problems();
+    let expected = "has other fields than a kind, a length and a record";
+    assert!(
+        problems.iter().any(|each| each.contains(expected)),
+        "{problems:?}"
+    );
 }

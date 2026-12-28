@@ -10,6 +10,7 @@ mod common;
 mod fields;
 mod formats;
 mod routine;
+mod texts;
 mod types;
 
 pub use access::Common;
