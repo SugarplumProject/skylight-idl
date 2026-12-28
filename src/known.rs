@@ -5,13 +5,51 @@
 //! nothing else does. It goes when the definitions can say it themselves (SugarplumProject/sugarplum#224). Only the names of the
 //! fields come from the definitions.
 
+mod events;
+mod region;
+
+pub use region::region_text;
+
 use std::collections::BTreeMap;
 
 use crate::ast::Field;
+use crate::decode::FormatPiece;
 use crate::definitions::Definitions;
+use crate::layout::{Layouts, Misfit};
 
 /// The format with the fields of an event. Fields of other formats can have only a key of one.
 pub(crate) const EVENT: &str = "Event";
+const EVENT_STREAM: &str = "EventStream";
+const NOTIFICATION: &str = "Notification";
+/// The format, and the type of the same bytes in a message.
+pub(crate) const REGION: &str = "Region";
+
+/// Reads all bytes of one example.
+pub(crate) type Reader = for<'d> fn(&Layouts<'_>, &'d [u8]) -> Result<Vec<FormatPiece<'d>>, Misfit>;
+
+/// How to read a format, if it is one of these.
+pub(crate) fn reader(format: &str) -> Option<Reader> {
+    match format {
+        REGION => Some(region::read),
+        EVENT => Some(events::read_event),
+        EVENT_STREAM => Some(events::read_stream),
+        _ => None,
+    }
+}
+
+/// The records of a format in an event stream, or `None` for a format that is no record in one.
+pub(crate) fn records_of<'d>(
+    layouts: &Layouts<'_>,
+    format: &str,
+    stream: &'d [u8],
+) -> Option<Result<Vec<&'d [u8]>, Misfit>> {
+    let kind = events::RecordKind::of_format(format)?;
+    let records = events::records(layouts, stream).map(|records| {
+        let wanted = records.into_iter().filter(|record| record.kind == kind);
+        wanted.map(|record| record.body).collect()
+    });
+    Some(records)
+}
 
 /// The fields of an event by their keys.
 pub(crate) fn event_fields(definitions: &Definitions) -> BTreeMap<i128, &Field> {

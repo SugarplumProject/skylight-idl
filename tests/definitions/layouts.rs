@@ -1,10 +1,12 @@
 //! Where the fields of a message are, and what the bytes say.
 
 use skylight_idl::ast::Common;
-use skylight_idl::definitions::Way;
+use skylight_idl::decode::decode;
+use skylight_idl::definitions::{Bytes, Way};
 use skylight_idl::layout::{ItemType, Role};
+use skylight_idl::value::Value;
 
-use crate::support::{Set, offsets, size, with_layouts};
+use crate::support::{Set, bytes, list, offsets, size, text, values, with_layouts};
 
 /// The parts of a message with their offsets, and its smallest and its largest size.
 #[track_caller]
@@ -79,6 +81,54 @@ fn a_reply_with_only_a_status_and_one_with_only_a_port() {
 }
 
 #[test]
+fn a_message_of_varying_length_is_read() {
+    with_layouts(&Set::new(), |layouts| {
+        let routine = &layouts.definitions.routines["SetName"].content.routine;
+        let message = layouts.message(routine, Way::Request);
+        let message = message.expect("a layout").expect("a request");
+        let mut data = bytes(
+            "00110080 44000000 00000000 00000000 00000000 65000000 01000000 00000000 00000000 \
+             01010001 2a000000 00000000 01000000 00000000 03000000 61620000 2a000000",
+        );
+        let list = bytes(
+            "62706c6973743030 09 08 0000000000000101 0000000000000001 0000000000000000 \
+             0000000000000009",
+        );
+        let memory = [Bytes(list)];
+        let pieces = decode(&layouts.types, &message, &data, &memory).expect("its pieces");
+        let named: Vec<_> = message
+            .parts
+            .iter()
+            .map(|part| &part.name)
+            .zip(&pieces)
+            .collect();
+        let value = |name: &str| {
+            let found = named.iter().find(|(own, _)| *own == name);
+            found.and_then(|(_, piece)| piece.value.clone())
+        };
+        assert_eq!(value("key"), Some(text("ab")));
+        assert_eq!(value("value_size"), Some(Value::Integer(42)));
+        assert_eq!(value("value"), Some(text("true")));
+
+        let error = |data: &[u8], memory: &[Bytes]| {
+            let error = decode(&layouts.types, &message, data, memory);
+            error.expect_err("an error").to_string()
+        };
+        data.extend([0; 4]);
+        assert_eq!(
+            error(&data, &memory),
+            "the fields end at 68, the message at 72"
+        );
+        assert_eq!(
+            error(&data[..66], &memory),
+            "the message ends before `value_size` does"
+        );
+        let no_list = [Bytes(b"bplist00 but no more".to_vec())];
+        assert!(error(&data[..68], &no_list).starts_with("this is no property list: "));
+    });
+}
+
+#[test]
 fn structures_and_an_array_in_the_memory_of_a_reply() {
     with_layouts(&Set::new(), |layouts| {
         let routine = &layouts.definitions.routines["GetPoints"].content.routine;
@@ -90,6 +140,29 @@ fn structures_and_an_array_in_the_memory_of_a_reply() {
             .collect();
         assert_eq!(fields, [("from", 32, Some(8)), ("unknown_40", 40, Some(8))]);
     });
+    let values = values(&Set::new(), "GetPoints", 0);
+    let point = |x, y| list([Value::Integer(x), Value::Integer(y)]);
+    assert_eq!(values["from"], point(1, 2));
+    assert_eq!(values["points"], list([point(1, 2), point(3, -1)]));
+    assert_eq!(values["count"], Value::Integer(2));
+}
+
+#[test]
+fn what_messages_say() {
+    let set = Set::new();
+    let drawn = values(&set, "DrawArea", 0);
+    assert_eq!(drawn["shape"], text("empty"));
+    assert_eq!(drawn["scale"], Value::Float(0.44));
+    let named = values(&set, "GetName", 0);
+    assert_eq!(named["name"], text("ab"));
+    assert_eq!(named["tags"], Value::Integer(0x800));
+    // The memory of a cut vector says nothing.
+    assert!(values(&set, "SetName", 0).contains_key("value"));
+    assert!(!values(&set, "SetName", 1).contains_key("value"));
+    assert_eq!(
+        values(&set, "SetArea", 0)["area"],
+        text("1270×24 at (10, 0)")
+    );
 }
 
 #[test]

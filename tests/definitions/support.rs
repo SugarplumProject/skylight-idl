@@ -4,11 +4,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use skylight_idl::checks::check;
-use skylight_idl::definitions::{Definitions, Table};
+use skylight_idl::decode::{Call, read_vector};
+use skylight_idl::definitions::{Bytes, Definitions, Table};
 use skylight_idl::diagnostic::Diagnostic;
 use skylight_idl::layout::{Layouts, Length, Message, Part};
 use skylight_idl::parser::parse;
 use skylight_idl::source::Source;
+use skylight_idl::value::Value;
 
 /// The name of the table in the set.
 pub(crate) const TABLE: &str = "made-up.tsv";
@@ -166,4 +168,39 @@ pub(crate) const fn size(part: &Part<'_>) -> Option<u64> {
         Length::Fixed(size) => Some(size),
         Length::Varies(_) => None,
     }
+}
+
+/// What the fields of a routine's vector say.
+#[track_caller]
+pub(crate) fn values(set: &Set, routine: &str, vector: usize) -> BTreeMap<String, Value> {
+    let (definitions, _) = set.loaded();
+    let layouts = Layouts::new(&definitions);
+    let vector = definitions
+        .vectors_of(routine)
+        .nth(vector)
+        .expect("a vector");
+    let routine = &definitions.routines[routine].content.routine;
+    let Call { request, reply } = read_vector(&layouts, routine, vector).expect("its messages");
+    let mut values = BTreeMap::new();
+    for (part, piece) in request
+        .iter()
+        .chain(&reply)
+        .flat_map(|message| message.parts())
+    {
+        values.extend(piece.value.clone().map(|value| (part.name.clone(), value)));
+    }
+    values
+}
+
+#[track_caller]
+pub(crate) fn bytes(hex: &str) -> Vec<u8> {
+    Bytes::from_hex(hex).expect("hexadecimal digits").0
+}
+
+pub(crate) fn text(text: &str) -> Value {
+    Value::Text(text.to_owned())
+}
+
+pub(crate) fn list<const N: usize>(values: [Value; N]) -> Value {
+    Value::List(values.into())
 }

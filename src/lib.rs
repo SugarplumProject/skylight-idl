@@ -18,6 +18,7 @@
 
 pub mod ast;
 pub mod checks;
+pub mod decode;
 pub mod definitions;
 pub mod diagnostic;
 pub mod formatter;
