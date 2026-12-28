@@ -1,11 +1,13 @@
 //! What can be wrong with all definitions together (C3 to C9). These checks need other files, or know something about the content.
 
+mod counts;
 mod fields;
 mod formats;
 mod routines;
 mod said;
 mod texts;
 mod types;
+mod vectors;
 
 use crate::ast::Name;
 use crate::definitions::{Definitions, Table};
@@ -45,6 +47,16 @@ pub fn check_all<'a>(
     }
     for document in definitions.formats.values() {
         file(&document.source, checker.of_format(&document.content));
+    }
+    for (recording, document) in &definitions.counts {
+        let errors = checker.of_counts(recording, &document.content);
+        file(&document.source, errors);
+    }
+    for (name, document) in &definitions.vectors {
+        file(
+            &document.source,
+            checker.of_vectors(name, &document.content),
+        );
     }
     all
 }

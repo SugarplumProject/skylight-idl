@@ -1,6 +1,7 @@
 //! Reads the recorded examples of a routine.
 
 use super::message::{Piece, decode};
+use super::raw::{Descriptor, Header, descriptors};
 use crate::ast::Routine;
 use crate::definitions::{Bytes, Vector, Way};
 use crate::layout::{Layouts, Message, Misfit, Part};
@@ -70,4 +71,15 @@ pub fn read_vector<'a>(
         request: read(Way::Request)?,
         reply: read(Way::Reply)?,
     })
+}
+
+/// Whether a message has the name of a port or an address in it. They are only good in the process that sent it, so a vector has
+/// 0 in their places. What is behind descriptors that are cut off is not looked at.
+pub(crate) fn names_port(message: &[u8]) -> bool {
+    let is_name = |descriptor| match descriptor {
+        Descriptor::Port(name) => name != 0,
+        Descriptor::Memory(address) => address != 0,
+    };
+    Header::read(message).is_some_and(|header| header.ports != [0, 0])
+        || descriptors(message).is_some_and(|all| all.into_iter().any(is_name))
 }

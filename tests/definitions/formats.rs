@@ -13,6 +13,7 @@ const REGION: &str = "formats/Region.sky";
 const STREAM: &str = "formats/EventStream.sky";
 const NOTIFICATION: &str = "formats/Notification.sky";
 const BOARD: &str = "formats/Board.sky";
+const WAKEUP: &str = "vectors/Wakeup.toml";
 
 /// The bytes of a format's only example.
 #[track_caller]
@@ -334,5 +335,61 @@ fn the_fields_of_a_stream_have_an_order() {
     assert!(
         problems.iter().any(|each| each.contains(expected)),
         "{problems:?}"
+    );
+}
+
+#[test]
+fn a_message_names_no_port() {
+    broken(
+        WAKEUP,
+        "00000000 00000000\"",
+        "030a0000 00000000\"",
+        "`wakeup`: it has a port name or an address",
+    );
+    broken(
+        WAKEUP,
+        "18000000 00000000",
+        "18000000 01000000",
+        "`wakeup`: it has a port name or an address",
+    );
+    broken(
+        WAKEUP,
+        "18000000",
+        "19000000",
+        "it is 24 bytes, and its header does not say so",
+    );
+    let short = " 18000000 00000000 00000000 00000000 00000000";
+    broken(
+        WAKEUP,
+        short,
+        "",
+        "it is 4 bytes, and its header does not say so",
+    );
+    broken(WAKEUP, "message =", "request =", "no `message`");
+    broken(
+        WAKEUP,
+        "message =",
+        "status = 1\nmessage =",
+        "has only a `message`, and is no call",
+    );
+}
+
+#[test]
+fn a_message_with_descriptors_has_them() {
+    let expected = "`wakeup`: its header says that it has memory or ports, and they are not there";
+    broken(WAKEUP, "13001300", "13001380", expected);
+    // A number of 0, and a descriptor of which only the start is there.
+    let end = "00000000 00000000\"";
+    broken(
+        WAKEUP,
+        &format!("13001300 18000000 00000000 00000000 {end}"),
+        "13001380 1c000000 00000000 00000000 00000000 00000000 00000000\"",
+        expected,
+    );
+    broken(
+        WAKEUP,
+        &format!("13001300 18000000 00000000 00000000 {end}"),
+        "13001380 24000000 00000000 00000000 00000000 00000000 01000000 00000000 00000000\"",
+        expected,
     );
 }
