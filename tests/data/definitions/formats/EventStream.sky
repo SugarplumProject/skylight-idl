@@ -1,0 +1,19 @@
+/// Records, one after another.
+encoding EventStream from server {
+    layout "Each record" {
+        #[recorded] kind: u32 {
+            /// An [event](format:event).
+            #[recorded] 0,
+            /// A [notification](format:notification).
+            #[recorded] 1,
+        },
+        /// The size of the record.
+        #[recorded] length: SizeOf<record>,
+        /// The event or the notification.
+        #[recorded] record: bytes,
+    }
+
+    examples {
+        "GetEvents.both",
+    }
+}

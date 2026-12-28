@@ -1,0 +1,9 @@
+/// Sets things.
+routine SetThings = 102 on connection -> #[tested] none {
+    request {
+        /// How many.
+        #[binary, max = 8] count: CountOf<things>,
+        #[recorded] things: [ThingId],
+        #[recorded, unknown, note = "Perhaps 1."] _: u32,
+    }
+}

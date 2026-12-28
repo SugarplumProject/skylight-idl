@@ -1,0 +1,13 @@
+/// Which things there are.
+#[binary]
+shmem Board from server {
+    #[binary, our_size]
+    page { port: GetBoard.board, size: 0x40, mapped: 0x20, access: read }
+
+    layout "Page" {
+        /// For each thing whether it is there.
+        #[binary, offset = 0x10] things: [u8; 6],
+        /// How many there are.
+        #[binary, offset = 0x18] count: u32,
+    }
+}

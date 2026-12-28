@@ -1,0 +1,9 @@
+[[vector]]
+name = "empty"
+title = "an empty area"
+from = "recorded"
+recording = "rec-a"
+request = """
+11000000 34000000 00000000 00000000 00000000 6c000000 00000000 01000000
+0c000000 00000080 02000000 ffffff7f ae47e13e
+"""

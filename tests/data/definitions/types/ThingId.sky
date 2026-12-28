@@ -1,0 +1,3 @@
+/// Names a thing, as [GetThing] gets it.
+#[recorded, tally = false]
+id ThingId: u32;

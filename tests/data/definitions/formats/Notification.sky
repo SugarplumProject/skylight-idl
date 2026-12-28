@@ -1,0 +1,15 @@
+/// A record of the [event stream](format:event-stream).
+record Notification from server {
+    layout "Notification" {
+        /// What it is about.
+        #[recorded] type: u32,
+        /// It counts up.
+        #[recorded] sequence: u32,
+        /// All else.
+        #[recorded] rest: bytes,
+    }
+
+    examples {
+        "GetEvents.both",
+    }
+}

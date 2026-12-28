@@ -1,6 +1,6 @@
 # The syntax, version 1
 
-This is the specification of the language that the [definitions](https://github.com/SugarplumProject/skylight-protocol/tree/main/definitions) of WindowServer's messages are going to be written in. It replaces their TOML files. The design and its reasons are in [SugarplumProject/sugarplum#213](https://github.com/SugarplumProject/sugarplum/issues/213), and this first part is [SugarplumProject/sugarplum#221](https://github.com/SugarplumProject/sugarplum/issues/221). What each fact means is in the [README of the definitions](https://github.com/SugarplumProject/skylight-protocol/blob/main/definitions/README.md). This document only says how it is written.
+This is the specification of the language that the [definitions](https://github.com/SugarplumProject/skylight-protocol/tree/main/definitions) of WindowServer's messages are written in: their types, routines and formats. It replaced the TOML files that these had. The other files of the definitions stay TOML: the list of the recordings, the counts of what was seen in them, which a tool writes, and the vectors, which are mostly bytes. The design and its reasons are in [SugarplumProject/sugarplum#213](https://github.com/SugarplumProject/sugarplum/issues/213), and this first part is [SugarplumProject/sugarplum#221](https://github.com/SugarplumProject/sugarplum/issues/221). What each fact means is in the [README of the definitions](https://github.com/SugarplumProject/skylight-protocol/blob/main/definitions/README.md). This document only says how it is written.
 
 A definition describes a message, a type or a data format of the protocol. How a client uses several of them together is not part of it: that is in the [book](https://github.com/SugarplumProject/macos-internals).
 
@@ -11,7 +11,7 @@ The files in [`examples/`](examples) are whole definitions in this syntax.
 - A rule that a tool has to follow has a number, such as **L4**. A test can name it. All other text explains.
 - **Checked** marks what a script found to be true for all 252 definitions: 190 routines, 47 types and 15 formats. [What was checked](#16-what-was-checked) says how.
 - Everything else is a proposal. [Where this differs from the issue](#14-where-this-differs-from-the-issue) and [Open questions](#15-open-questions) list what still needs a decision.
-- "The data" is what a file says, as `tomllib` reads it from the TOML file today, and as the tool will write it as JSON.
+- "The data" is what a file says, as the `json` command writes it. It has the form that the TOML files had.
 
 **Contents**: [1 Overview](#1-overview) · [2 Characters and words](#2-characters-and-words) · [3 Grammar](#3-grammar) · [4 Attributes](#4-attributes) · [5 Types of fields](#5-types-of-fields) · [6 Routines](#6-routines) · [7 Types](#7-types) · [8 Formats](#8-formats) · [9 Facts, rules and unknowns](#9-facts-rules-and-unknowns) · [10 Checks](#10-checks) · [11 Formatting](#11-formatting) · [12 Versions and errors](#12-versions-and-errors) · [13 From TOML to the new form](#13-from-toml-to-the-new-form) · [14 Where this differs from the issue](#14-where-this-differs-from-the-issue) · [15 Open questions](#15-open-questions) · [16 What was checked](#16-what-was-checked)
 
@@ -474,7 +474,7 @@ layout "Every event" {
 **M3** A field of a layout is `name: type = key { values }`. Only the name is always there:
 
 - The number after `=` is the `key` of an event's field, as the number of a field in Protocol Buffers.
-- Outside of the format that defines the keys, name and type can be left out: `#[binary] _ = 67` or `#[binary] kind = 64`. They are not in the data then. The later step fills them in.
+- Outside of the format that defines the keys, name and type can be left out: `#[binary] _ = 67` or `#[binary] kind = 64`. They are not in the data then. The layout ([section 10](#10-checks)) takes them from the format `Event`, together with `big_endian`, `hex` and the number of items.
 - With `bits(…)` there is no type.
 - A field has at least one of a type, a key and `bits`, and at most one of a key, `offset` and `bits`.
 
@@ -582,7 +582,65 @@ Three kinds of checks, by what they need to know:
 
 **Checked**: no file breaks one of them.
 
-**C3** All other checks come in a later step ([SugarplumProject/sugarplum#222](https://github.com/SugarplumProject/sugarplum/issues/222)), because they need other files or know something about the content: whether a named type or routine exists, whether links lead anywhere, layouts and sizes, what an evidence can carry, which words a text must not have, whether a field needs a text, whether the examples and the counts fit.
+**C3** The checks from here on need other files, or know something about the content. They only run for the top folder of the definitions, and only if no file breaks **C1** or **C2**. Without a `recordings.toml` in that folder, `check` gives an error. A folder below it and a single file are only checked for **C1** and **C2**, and a note says so. They compare the definitions with the recordings (`recordings.toml`), the counts (`counts/RECORDING.toml`), the vectors (`vectors/NAME.toml`), and the table of the server's messages (a `.tsv` file, such as `20G1443.tsv`).
+
+- A routine is in `routines/SUBJECT/`, a type in `types/` and a format in `formats/`, and not in a folder below that. No two routines have the same name.
+- A TOML file in one of these three is an error, because the definitions are `.sky` files now. So is one in a folder below `counts/` or `vectors/`.
+- In the TOML files every key has to be known.
+
+**C4** Texts, of every kind and in every place, also the titles of the vectors:
+
+- None of the words of RFC 2119 in capitals (MUST, SHALL, SHOULD, REQUIRED, RECOMMENDED, MAY, OPTIONAL). Only the level of a rule says that.
+- No evidence in brackets, such as `[recorded]` or `[mac]`. It goes in the attributes.
+- No `../` and no long dash.
+- `[Name]` is a type, or a routine that has a definition or is in the table. Any other link goes to `flow:…`, `format:…` or `note:…`, with small letters and `-` behind it.
+- Each link and each piece of code ends.
+
+**C5** Rules:
+
+- The text of a rule has no period at its end.
+- The evidence can carry the level. `must` and `must not` need `binary`, `tested` or `header`. `may` can't rest on `inferred`. A `should` or `should not` that rests on `recorded` says in its reason what is "not known".
+
+**C6** Types:
+
+- Every type that is named anywhere has a definition.
+- A type has not the name of a routine in the table.
+- Only a `blob` has something else on the wire than a number or `[…; n]`.
+- A field of a struct has a fixed size. No struct is a part of itself. A field without a name has a text or `unknown`.
+- A value has either a name or a meaning, or it is `unknown`.
+
+**C7** Routines:
+
+- `none` needs an evidence if all recordings were counted and none has the routine.
+- If a recording has a status that several errors have as their code, `in_recordings` marks one of them. More than one never has it.
+- The paths in `when` and `then` name fields of the messages, and the recording behind `in` has samples of the routine.
+- A field needs a text, `unknown` or `ignored`, unless its type has a definition. The text says more than the name does. Only an `unknown` field has no name. What is "always" so, or in "every sample", is in the counts and not in a text.
+- `Memory<…>` holds `bytes`, a `blob` or a list. A list holds numbers or structs.
+- Exactly one field has the size of each `Memory<…>`. `CountOf` is about a list, and `SizeOf` about memory or inline bytes. An inline list or an inline `blob` has the field with its size in front of it, with a `max`.
+- Memory and ports come before all other fields. An inline `str` has a name and a `max`.
+- No message and no type is larger than 4294967295 bytes.
+- The table has the routine, with the same id. The smallest and the largest request and the largest reply have the sizes in the table, and the request has memory or ports if the table says so.
+
+**C8** Formats:
+
+- `port` in `page` is a port in the reply of a routine.
+- A field needs a text, `unknown`, values, or a type with a definition. Only an `unknown` field has no name. What is "always" so goes in `seen`.
+- In a layout with offsets, no field starts before the one in front of it ends, and the last one ends inside of the page.
+- A field that has only a key is in `Event`, with a type. There, a key is in only one layout.
+- Each example is a vector with one piece of memory, and the format describes it to its last byte.
+
+**C9** Counts and vectors:
+
+- They are about recordings, files, routines, formats and fields that are there.
+- The values of a field add up to the samples that have it. An `enum` has only values that its type lists. A status is one of the routine's errors, and no more samples are refused than there are. A size is one that the message can have.
+- Values are only written down where that is allowed: for numbers unless `tally = false` is on the field or its type, and for `str`, `bytes`, a `blob` and a struct only with `tally`, because a text could name a person or a file. Never for a port or a `SizeOf`.
+- A vector is recorded and names its file, or is constructed and has an evidence. It has a reply, or says why there is none.
+- Its messages have the size and the id that their headers say, and as many pieces of memory and ports as they say. The header says that there are some if and only if the routine has them. The routine's fields cover them to the last byte. The memory has the size that its descriptor and the field with the size say, unless the vector is `cut`. No port name and no address is in it.
+- The vector of a format has only a `message`. If its header says that it has memory or ports, they are there.
+
+That a routine was not counted in a recording is no error. The tool only notes it.
+
+Three formats are read by name: `Region`, `Event` and `EventStream`, the latter with `Notification` as one of its records. The language can't describe yet how to read them ([SugarplumProject/sugarplum#224](https://github.com/SugarplumProject/sugarplum/issues/224)). The type `PropertyList` is known by name too, as a property list in Apple's binary form.
 
 ## 11 Formatting
 
@@ -724,7 +782,7 @@ help: use `_` for a field that has no name
 
 **E3** The place is the first character of the word that is wrong. If something is missing in front of a declaration, it is the declaration itself.
 
-**E4** After an error in the grammar the tool goes on with the next file. The checks of **C2** go on in the same file. The tool shows the first 20 errors of a file and then says how many more there are (`error: 12 more errors are in this file`), so a file with thousands of them stays quick.
+**E4** After an error in the grammar the tool goes on with the next file. The checks of **C2** and all later ones go on in the same file. The tool shows the first 20 errors of a file and then says how many more there are (`error: 12 more errors are in this file`), so a file with thousands of them stays quick.
 
 **E5** A text without its closing `"` is reported where it starts, not where the file stops making sense. Such a text runs into the next one, or over an empty line. **L9** forbids both: the text then ends with a space, or has an empty line.
 
@@ -902,7 +960,7 @@ The checks of **C2** point at these places:
 
 ## 13 From TOML to the new form
 
-This section is only for the time of the move. The TOML files go in [SugarplumProject/sugarplum#222](https://github.com/SugarplumProject/sugarplum/issues/222), and the JSON output with all that reads it in [SugarplumProject/sugarplum#225](https://github.com/SugarplumProject/sugarplum/issues/225). Then this section goes too, with the columns above that say what is in the data.
+This section is only for the time of the move. The TOML files of types, routines and formats are gone since [SugarplumProject/sugarplum#222](https://github.com/SugarplumProject/sugarplum/issues/222). The JSON output, of `json` and of `export`, goes with all that reads it in [SugarplumProject/sugarplum#225](https://github.com/SugarplumProject/sugarplum/issues/225). Then this section goes too, with the columns above that say what is in the data.
 
 **D1** A key is in the data if and only if its form is in the file. The tool never writes a default, and never leaves out a key because it has the default value.
 
@@ -1147,7 +1205,7 @@ The issue decided most of the syntax with short examples. Its examples are valid
 
 This version is stricter than `protospec.py` in some points. All files are fine with them:
 
-- A field with `unknown` and no text needs an evidence too. The issue wants it always written out. The tests of `protospec.py` have such fields without one, so they need one when the checks move.
+- A field with `unknown` and no text needs an evidence too. The issue wants it always written out. `protospec.py` did not, and its tests had such fields without one.
 - `holds` is only for a routine. `protospec.py` takes it in a type and a format as well, and then never verifies it.
 - `access` is one of two words. `protospec.py` takes any text.
 - The names of values are in capitals (**L10**), and a text has no empty line and no two spaces in a row (**L9**).
@@ -1186,6 +1244,7 @@ The tool in Rust was checked with the definitions of build `20G1443`: 190 routin
 | Nothing after it changes | `protospec.py export` with the data from the new files, without the two files on both sides | The same bytes, 641,283 of them |
 | Every key has a form | A script listed each key with its place and the kind of its value, and looked for it in the tables of [section 13](#13-from-toml-to-the-new-form) | All are there, and each row of the tables is a key that `protospec.py` allows |
 | The grammar is right and unambiguous | A script read the grammar out of this document and counted the parses of each file | Exactly one for each of the 252, and for each example |
+| The checks find what `protospec.py` found | 4,200 changed definitions, each with one thing changed in the TOML form and in the new one | It finds all that `protospec.py` finds, apart from one change that the converter turned into something valid |
 | The parser accepts nothing else | 3,000 changed files against the same grammar | It accepted none that the grammar refuses |
 | No file breaks the tool | 100,000 files with other words, texts, spaces and comments | No panic. Each file that it accepted was formatted, parsed again and compared: no data and no comment was lost, and formatting again changed nothing |
 | The checks of **C2** | `skylight-idl check` on all files | None is broken |

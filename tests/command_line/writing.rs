@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use crate::folder::{BAD, Folder, GOOD, done, short};
+use crate::folder::{ALONE, BAD, Folder, GOOD, done, short};
 
 #[test]
 fn fmt_writes_only_what_changes() {
@@ -56,7 +56,7 @@ fn standard_input() {
     let folder = Folder::new("input", &[("MoveThing.sky", GOOD)]);
     let messy = "/// Moves.\nroutine MoveThing=1 on session->none;";
     assert_eq!(folder.run(&["fmt", "-"], messy), done(GOOD));
-    assert_eq!(folder.run(&["check", "-"], messy), done(""));
+    assert_eq!(folder.run(&["check", "-"], messy), done(ALONE));
     assert!(!folder.run(&["fmt", "--check", "-"], messy).0);
     let (is_fine, output, errors) = folder.run(&["fmt", "-"], BAD);
     assert!(!is_fine && output.is_empty());

@@ -1,0 +1,13 @@
+/// The [events](format:event) that are about a thing.
+record ThingEvents from server {
+    layout "The server moved a thing" {
+        /// 8.
+        #[recorded] _ = 55,
+        /// Where the thing is now.
+        #[recorded] _ = 56,
+        /// The same number as in all events.
+        #[recorded, unknown] _ = 53,
+        /// How far it went.
+        #[recorded] distance: u32 = 11,
+    }
+}

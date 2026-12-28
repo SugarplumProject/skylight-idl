@@ -1,0 +1,25 @@
+/// Gets the name of a thing.
+#[inferred]
+routine GetName = 104 on service {
+    request {
+        #[recorded] thing: ThingId,
+    }
+
+    reply {
+        /// The name. It can be empty.
+        #[recorded, tally, max = 8] name: str,
+        /// Its tags.
+        #[recorded] tags: Tags,
+    }
+
+    errors {
+        /// No such thing.
+        #[recorded, in_recordings] 1000,
+        /// It is not yours.
+        #[binary] 1000,
+    }
+
+    unknowns {
+        "Who names it.",
+    }
+}

@@ -1,6 +1,6 @@
 //! Reading a definition from the tree, as another program does.
 
-use skylight_idl::ast::{Content, FieldType, Item, Level, Senders, Wire, WireItem};
+use skylight_idl::ast::{Common, Content, FieldType, Item, Level, Senders, Wire, WireItem};
 use skylight_idl::words::{Evidence, NameSource, NumberType};
 
 use crate::support::parsed;

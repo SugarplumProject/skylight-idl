@@ -3,6 +3,10 @@
 //!
 //! The specification is `docs/SYNTAX.md` in the repository. Its rules have numbers such as L4, which this code names.
 //!
+//! One file is read by [`parser`] and checked by [`checks::check`]. All files together are [`definitions::Definitions`]:
+//! [`checks::check_all`] checks them, [`layout`] says where each field is, [`decode`] reads bytes, and [`export`] writes it all.
+//! Three formats are known by name, which `known` says more about.
+//!
 //! ```
 //! use skylight_idl::source::Source;
 //!
@@ -18,10 +22,17 @@
 
 pub mod ast;
 pub mod checks;
+pub mod decode;
+pub mod definitions;
 pub mod diagnostic;
+pub mod export;
 pub mod formatter;
 pub mod json;
+mod known;
+pub mod layout;
 mod lexer;
+mod old_words;
 pub mod parser;
 pub mod source;
+pub mod value;
 pub mod words;

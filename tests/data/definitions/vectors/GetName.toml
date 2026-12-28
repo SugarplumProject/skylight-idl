@@ -1,0 +1,35 @@
+[[vector]]
+name = "ab"
+title = "a thing with a name"
+from = "recorded"
+recording = "rec-a"
+request = """
+12110000 24000000 00000000 00000000 00000000 68000000 00000000 01000000
+07000000
+"""
+reply = """
+12000000 38000000 00000000 00000000 00000000 cc000000 00000000 01000000
+00000000 00000000 03000000 61620000 00080000 00000000
+"""
+
+[[vector]]
+name = "gone"
+title = "a thing that is gone"
+from = "recorded"
+recording = "rec-a"
+status = 1000
+request = """
+12110000 24000000 00000000 00000000 00000000 68000000 00000000 01000000
+08000000
+"""
+
+[[vector]]
+name = "lost"
+title = "one without a reply"
+from = "recorded"
+recording = "rec-a"
+no_reply = true
+request = """
+12110000 24000000 00000000 00000000 00000000 68000000 00000000 01000000
+09000000
+"""

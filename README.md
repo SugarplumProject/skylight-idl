@@ -1,8 +1,8 @@
 # skylight-idl
 
-The language that the [definitions of the SkyLight protocol](https://github.com/SugarplumProject/skylight-protocol) are going to be written in, and the tool that reads, formats and converts them. It is part of [Sugarplum](https://github.com/SugarplumProject/sugarplum), which runs the macOS UI on Linux.
+The language that the [definitions of the SkyLight protocol](https://github.com/SugarplumProject/skylight-protocol) are written in, and the tool that checks, formats and exports them. It is part of [Sugarplum](https://github.com/SugarplumProject/sugarplum), which runs the macOS UI on Linux.
 
-The tool knows the language and none of the content: the definitions are in a repository of their own. Nothing uses the tool yet. The plan is in [SugarplumProject/sugarplum#213](https://github.com/SugarplumProject/sugarplum/issues/213).
+The tool knows the language and none of the content: the definitions are in a repository of their own. They use it for their checks, and for the export that other programs read. The plan is in [SugarplumProject/sugarplum#213](https://github.com/SugarplumProject/sugarplum/issues/213).
 
 The language is described in [`docs/SYNTAX.md`](docs/SYNTAX.md), and [`docs/examples`](docs/examples) has whole definitions.
 
@@ -12,12 +12,15 @@ The language is described in [`docs/SYNTAX.md`](docs/SYNTAX.md), and [`docs/exam
 skylight-idl check definitions            # tell what is wrong
 skylight-idl fmt definitions              # write each file in its one form
 skylight-idl fmt --check definitions      # only tell which files have another form
-skylight-idl json definitions             # write what the files say as JSON
+skylight-idl export definitions           # write everything about the messages as JSON, with their layouts
+skylight-idl json definitions             # write only what the files say as JSON
 ```
 
-A path is a file, or a folder that is searched for `.sky` files. `-` is standard input. The top folder of the definitions needs a file `syntax.sky` with the version of the language in it. Errors go to standard error, and the exit status is 1 if there are any. Of each file, the first 20 errors are shown, and how many more there are. `NO_COLOR` turns the colors off.
+A path is a file, or a folder that is searched for `.sky` files. `-` is standard input. The top folder of the definitions needs a file `syntax.sky` with the version of the language in it. The top folder of the definitions has a `recordings.toml`. For that folder, `check` also compares the files with each other, with the counts and the vectors in TOML, and with the table of the server's messages. For a folder below it or a single file it checks only each file alone, and says so. `export` needs the top folder. The table is the one `.tsv` file beside the folder, or the one behind `--table`. The tool names a routine that was not counted in a recording, which is no error.
 
-The crate is also a library: `parser` reads a file into the types of `ast`, `checks` finds what is wrong with it, and `formatter` writes it again. `json` is only for the time until the tools that read JSON are gone ([SugarplumProject/sugarplum#225](https://github.com/SugarplumProject/sugarplum/issues/225)).
+Errors go to standard error, and the exit status is 1 if there are any. Of each file, the first 20 errors are shown, and how many more there are. `NO_COLOR` turns the colors off.
+
+The crate is also a library: `parser` reads a file into the types of `ast`, `checks` finds what is wrong with it, and `formatter` writes it again. `definitions` holds all files together, `layout` says where each field is, and `decode` reads bytes with that. `json` and `export` are only for the time until the programs that read JSON are gone ([SugarplumProject/sugarplum#225](https://github.com/SugarplumProject/sugarplum/issues/225)).
 
 ## Checks
 

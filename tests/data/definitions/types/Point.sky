@@ -1,0 +1,6 @@
+/// A point.
+#[recorded]
+struct Point {
+    #[recorded] x: i32,
+    #[recorded] y: i32,
+}
