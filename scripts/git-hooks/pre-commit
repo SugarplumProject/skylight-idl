@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Refuses a commit if `just check-commit` fails. Enable it once per clone with `just install-git-hooks`.
+root=$(git rev-parse --show-toplevel)
+# Git sets variables for a hook that would lead Git and Nix in the checks to the wrong repository or index.
+# shellcheck disable=SC2046 # a list of names
+if ! out=$(unset $(git rev-parse --local-env-vars); cd "$root" && nix develop "$root" -c just check-commit 2>&1); then
+    cat >&2 <<MESSAGE
+$out
+pre-commit: \`just check-commit\` failed in $root, so the commit was refused. Fix what it reports.
+The user, to commit anyway: git commit --no-verify.
+MESSAGE
+    exit 1
+fi
