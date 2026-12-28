@@ -207,6 +207,30 @@ fn a_page_has_gaps() {
 }
 
 #[test]
+fn an_event_field_elsewhere_is_that_of_event() {
+    let found = Set::new().export();
+    let fields = &found["formats"]["ThingEvents"]["panels"][0]["fields"];
+    let location = serde_json::json!({
+        "name": "location", "key": 56, "type": "f32", "times": 2, "big_endian": true, "wire": "f32",
+        "meaning": "Where the thing is now.", "evidence": "mac",
+    });
+    assert_eq!(fields[1], location);
+    assert_eq!(fields[2]["name"], "unknown_53");
+    // One that has a type of its own keeps it.
+    assert_eq!(
+        (&fields[3]["name"], &fields[3]["type"]),
+        (&"distance".into(), &"u32".into())
+    );
+    let things = "formats/ThingEvents.sky";
+    broken(
+        things,
+        "_ = 55",
+        "_ = 54",
+        "`Event` has no field 54 with a type",
+    );
+}
+
+#[test]
 fn mistakes_are_problems() {
     broken(
         "formats/Wakeup.sky",

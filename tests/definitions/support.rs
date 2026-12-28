@@ -7,6 +7,7 @@ use skylight_idl::checks::{check, check_all};
 use skylight_idl::decode::{Call, read_vector};
 use skylight_idl::definitions::{Bytes, Definitions, Table};
 use skylight_idl::diagnostic::Diagnostic;
+use skylight_idl::export::export;
 use skylight_idl::layout::{Layouts, Length, Message, Part};
 use skylight_idl::parser::parse;
 use skylight_idl::source::Source;
@@ -128,6 +129,16 @@ impl Set {
             errors.iter().map(|error| shown(source.name(), error))
         });
         shown.collect()
+    }
+
+    /// The export as a program reads it.
+    #[track_caller]
+    pub(crate) fn export(&self) -> serde_json::Value {
+        let (definitions, table) = self.loaded();
+        match export(&definitions, &table) {
+            Ok(data) => data,
+            Err(problem) => panic!("{}", shown(problem.file.name(), &problem.error)),
+        }
     }
 }
 

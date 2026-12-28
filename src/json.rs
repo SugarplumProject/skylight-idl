@@ -1,7 +1,8 @@
 //! What a file says in the form that its TOML file had, for the tools that still read that (section 13 of the specification).
 //!
 //! This module is temporary and goes with SugarplumProject/sugarplum#225, together with the `json` command, `tests/json.rs` and
-//! the dependency on `serde_json`. Only that command uses it, and nothing else knows a key of this form.
+//! the dependency on `serde_json`. Only that command and the [export](crate::export) use it, and nothing else knows a key of this
+//! form.
 
 use serde_json::{Map, Number, Value as Json, json};
 
@@ -13,7 +14,7 @@ use crate::ast::{
 use crate::old_words::OldWord;
 use crate::words::{Evidence, LifetimeKey, NumberType, Word};
 
-type Table = Map<String, Json>;
+pub(crate) type Table = Map<String, Json>;
 
 /// The data of a definition. A key is in it only if its form is in the file (D1).
 #[must_use]
@@ -25,7 +26,7 @@ pub fn data(item: &Item) -> Json {
     })
 }
 
-fn put(table: &mut Table, key: &str, value: impl Into<Json>) {
+pub(crate) fn put(table: &mut Table, key: &str, value: impl Into<Json>) {
     table.insert(key.to_owned(), value.into());
 }
 
@@ -37,7 +38,7 @@ fn push(table: &mut Table, key: &str, value: Table) {
     }
 }
 
-fn number(number: &Integer) -> Json {
+pub(crate) fn number(number: &Integer) -> Json {
     // No integer of the language is too large for this (L14).
     Number::from_i128(number.value).into()
 }
@@ -108,7 +109,7 @@ fn front_data(front: &Front, key: &str) -> Table {
     table
 }
 
-fn routine_data(routine: &Routine) -> Table {
+pub(crate) fn routine_data(routine: &Routine) -> Table {
     let mut table = Table::new();
     put(&mut table, "id", number(&routine.id));
     let ports: Vec<_> = routine.ports.iter().map(|port| port.value.word()).collect();
@@ -152,7 +153,7 @@ fn routine_data(routine: &Routine) -> Table {
     table
 }
 
-fn type_data(definition: &Type) -> Table {
+pub(crate) fn type_data(definition: &Type) -> Table {
     let mut table = Table::new();
     put(&mut table, "kind", definition.kind.old_word());
     match &definition.wire {
@@ -231,7 +232,7 @@ fn value_data(value: &Value) -> Table {
     table
 }
 
-fn format_data(format: &Format) -> Table {
+pub(crate) fn format_data(format: &Format) -> Table {
     let mut table = Table::new();
     put(&mut table, "kind", format.kind.old_word());
     put(&mut table, "sent_by", format.senders.old_word());
@@ -277,7 +278,7 @@ fn layout_data(layout: &Layout) -> Table {
     table
 }
 
-fn field_data(field: &Field) -> Table {
+pub(crate) fn field_data(field: &Field) -> Table {
     let mut table = Table::new();
     put_name(&mut table, field.name.as_ref());
     if let Some(ty) = &field.ty {

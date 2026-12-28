@@ -2,6 +2,7 @@
 //! changes one thing in them. Several tests have the name of the one in Python that they come from.
 
 mod checks;
+mod export;
 mod formats;
 mod layouts;
 mod loading;
