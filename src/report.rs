@@ -11,7 +11,7 @@ const MOST_ERRORS: usize = 20;
 
 pub(crate) struct Report {
     color: Color,
-    has_errors: bool,
+    errors: usize,
 }
 
 impl Report {
@@ -22,16 +22,17 @@ impl Report {
         let has_color = std::io::stderr().is_terminal() && !is_set("NO_COLOR") && !is_dumb;
         Self {
             color: if has_color { Color::On } else { Color::Off },
-            has_errors: false,
+            errors: 0,
         }
     }
 
-    pub(crate) const fn has_errors(&self) -> bool {
-        self.has_errors
+    /// How many errors there were so far.
+    pub(crate) const fn errors(&self) -> usize {
+        self.errors
     }
 
     pub(crate) fn show(&mut self, diagnostic: &Diagnostic, source: &Source) {
-        self.has_errors |= diagnostic.severity == Severity::Error;
+        self.errors += usize::from(diagnostic.severity == Severity::Error);
         write(&diagnostic.render(source, self.color));
     }
 
@@ -55,7 +56,7 @@ impl Report {
         path: Option<&Path>,
         help: Option<&str>,
     ) {
-        self.has_errors = true;
+        self.errors += 1;
         let path = path.map(|path| path.display().to_string());
         write(&render_without_place(
             message,

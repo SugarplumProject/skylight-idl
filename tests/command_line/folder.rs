@@ -8,6 +8,8 @@ use std::process::{Command, Stdio};
 /// The path of the program.
 pub(crate) const PROGRAM: &str = env!("CARGO_BIN_EXE_skylight-idl");
 pub(crate) const GOOD: &str = "/// Moves.\nroutine MoveThing = 1 on session -> none;\n";
+/// What `check` says after it checked files alone.
+pub(crate) const ALONE: &str = "note: only each file alone was checked. For the rest, name the folder with `recordings.toml`\n";
 pub(crate) const BAD: &str = "/// Moves.\nroutine MoveOther = 1 on session\n";
 
 /// A folder that goes away at the end of the test.

@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use crate::folder::{BAD, Folder, GOOD, done, short};
+use crate::folder::{ALONE, BAD, Folder, GOOD, done, short};
 
 #[test]
 fn check_reads_folders_and_files() {
@@ -20,7 +20,7 @@ fn check_reads_folders_and_files() {
     let good = "definitions/routines/b";
     assert_eq!(
         folder.run(&["check", good, &format!("{good}/MoveThing.sky")], ""),
-        done("")
+        done(ALONE)
     );
     // After an error it goes on with the next file (E4).
     let (is_fine, output, errors) = folder.run(&["check", "definitions"], "");
@@ -28,6 +28,8 @@ fn check_reads_folders_and_files() {
     assert_eq!(
         short(&errors),
         [
+            "error: no `recordings.toml` in this folder, so it has not all definitions",
+            "--> definitions",
             "error: expected `{` or `;`, found the end of the file",
             "--> definitions/routines/a/MoveOther.sky:2:33",
             "error: the file is named `Wrong.sky`, and its item `MoveThing`",
@@ -76,10 +78,10 @@ fn v2_the_nearest_version_counts() {
             ("two/routines/MoveOther.sky", BAD),
         ],
     );
-    assert_eq!(folder.run(&["check", "one"], ""), done(""));
+    assert_eq!(folder.run(&["check", "one"], ""), done(ALONE));
     // With a version that it does not know, it reads nothing else (V4).
-    for path in ["two/routines", "."] {
-        let (is_fine, _, errors) = folder.run(&["check", path], "");
+    for arguments in [["check", "two/routines"], ["json", "."]] {
+        let (is_fine, _, errors) = folder.run(&arguments, "");
         assert!(!is_fine);
         let errors = short(&errors);
         assert_eq!(errors.len(), 2, "{errors:?}");
@@ -153,13 +155,13 @@ mod on_unix {
         );
         // The same file under the same name is read once.
         symlink("../a/MoveThing.sky", folder.0.join("b/MoveThing.sky")).expect("a link");
-        assert_eq!(folder.run(&["check", "."], ""), done(""));
+        assert_eq!(folder.run(&["check", "a", "b"], ""), done(ALONE));
         let (_, all, _) = folder.run(&["json", "."], "");
         assert_eq!(all.matches("\"id\"").count(), 1);
 
         symlink("MoveThing.sky", folder.0.join("a/Other.sky")).expect("a link");
         symlink("gone.sky", folder.0.join("b/Gone.sky")).expect("a link");
-        let (is_fine, _, errors) = folder.run(&["check", "."], "");
+        let (is_fine, _, errors) = folder.run(&["check", "a", "b"], "");
         assert!(!is_fine);
         let errors = short(&errors);
         assert!(
@@ -169,9 +171,9 @@ mod on_unix {
         assert_eq!(
             errors[1..],
             [
-                "--> ./b/Gone.sky",
+                "--> b/Gone.sky",
                 "error: the file is named `Other.sky`, and its item `MoveThing`",
-                "--> ./a/Other.sky:2:9",
+                "--> a/Other.sky:2:9",
             ]
         );
     }
@@ -180,14 +182,14 @@ mod on_unix {
     fn a_pipe_in_a_folder_is_left_out() {
         let folder = Folder::new(
             "pipe",
-            &[("syntax.sky", "syntax 1;"), ("MoveThing.sky", GOOD)],
+            &[("syntax.sky", "syntax 1;"), ("a/MoveThing.sky", GOOD)],
         );
-        let pipe = folder.0.join("P.sky");
+        let pipe = folder.0.join("a/P.sky");
         let made = Command::new("mkfifo").arg(&pipe).status();
         assert!(made.expect("mkfifo").success());
         // If the program does read it, this ends the wait. Else it waits until the tests are over.
         std::thread::spawn(|| fs::write(pipe, ""));
-        assert_eq!(folder.run(&["check", "."], ""), done(""));
+        assert_eq!(folder.run(&["check", "a"], ""), done(ALONE));
     }
 
     /// Not tested for root, who can read all folders.
@@ -196,7 +198,7 @@ mod on_unix {
         let folder = Folder::new(
             "closed",
             &[
-                ("a/syntax.sky", "syntax 1;"),
+                ("syntax.sky", "syntax 1;"),
                 ("a/closed/MoveThing.sky", GOOD),
                 ("a/open/MoveOther.sky", BAD),
             ],
@@ -228,16 +230,17 @@ mod on_unix {
         use std::ffi::OsStr;
         use std::os::unix::ffi::OsStrExt;
 
-        let folder = Folder::new("name", &[("syntax.sky", "syntax 1;")]);
-        let path = folder.0.join(OsStr::from_bytes(b"Move\xff.sky"));
+        let files = [("syntax.sky", "syntax 1;"), ("a/notes.txt", "")];
+        let folder = Folder::new("name", &files);
+        let path = folder.0.join("a").join(OsStr::from_bytes(b"Move\xff.sky"));
         fs::write(path, GOOD).expect("a new file");
-        let (is_fine, _, errors) = folder.run(&["check", "."], "");
+        let (is_fine, _, errors) = folder.run(&["check", "a"], "");
         assert!(!is_fine);
         assert_eq!(
             short(&errors),
             [
                 "error: the name of this file is not UTF-8",
-                "--> ./Move\u{fffd}.sky"
+                "--> a/Move\u{fffd}.sky"
             ]
         );
     }

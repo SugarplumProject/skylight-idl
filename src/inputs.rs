@@ -14,6 +14,8 @@ use crate::report::Report;
 
 /// What stands for standard input.
 const STANDARD_INPUT: &str = "-";
+/// The extension of a file with a definition.
+const EXTENSION: &str = "sky";
 
 /// One thing to read.
 pub(crate) enum Input {
@@ -61,7 +63,7 @@ impl Input {
     }
 }
 
-fn read_file(path: &Path, report: &mut Report) -> Option<Source> {
+pub(crate) fn read_file(path: &Path, report: &mut Report) -> Option<Source> {
     source(path.display().to_string(), std::fs::read(path), report)
 }
 
@@ -108,7 +110,7 @@ impl Inputs {
         let mut files = Vec::new();
         for path in paths {
             let before = files.len();
-            if collect(path, &mut files, report) && files.len() == before {
+            if collect(path, EXTENSION, &mut files, report) && files.len() == before {
                 report.show_without_place("no `.sky` file is in this folder", Some(path), None);
             }
         }
@@ -203,12 +205,18 @@ fn check_version(root: &Path, folder: &Path, file: &Path, report: &mut Report) -
     errors.is_empty()
 }
 
-/// A file as it is, or all `.sky` files in a folder and those below it, in the order of their names. What can't be read is
-/// reported, and then this gives `false`.
-fn collect(path: &Path, files: &mut Vec<PathBuf>, report: &mut Report) -> bool {
-    /// The `.sky` files and the folders in one folder.
+/// A file as it is, or all files with this extension in a folder and those below it, in the order of their names. What can't be
+/// read is reported, and then this gives `false`.
+pub(crate) fn collect(
+    path: &Path,
+    extension: &str,
+    files: &mut Vec<PathBuf>,
+    report: &mut Report,
+) -> bool {
+    /// The files and the folders in one folder.
     fn look_into(
         folder: &Path,
+        extension: &str,
         folders: &mut Vec<PathBuf>,
         files: &mut Vec<PathBuf>,
     ) -> std::io::Result<()> {
@@ -223,7 +231,7 @@ fn collect(path: &Path, files: &mut Vec<PathBuf>, report: &mut Report) -> bool {
                 folders.push(path);
                 continue;
             }
-            let has_extension = path.extension().is_some_and(|found| found == "sky");
+            let has_extension = path.extension().is_some_and(|found| found == extension);
             // Reading something else, such as a pipe, could wait forever. A link to nothing stays, as reading it gives the error.
             if has_extension && path.metadata().map_or(true, |data| data.is_file()) {
                 files.push(path);
@@ -240,7 +248,7 @@ fn collect(path: &Path, files: &mut Vec<PathBuf>, report: &mut Report) -> bool {
     let mut errors = Vec::new();
     let mut folders = vec![path.to_owned()];
     while let Some(folder) = folders.pop() {
-        if let Err(error) = look_into(&folder, &mut folders, files) {
+        if let Err(error) = look_into(&folder, extension, &mut folders, files) {
             errors.push((folder, error));
         }
     }
