@@ -1,0 +1,8 @@
+/// How it is.
+#[binary]
+enum Mode: u8 {
+    /// On.
+    #[binary] ON = 1,
+    /// Taken.
+    #[binary, unknown] _ = 2,
+}

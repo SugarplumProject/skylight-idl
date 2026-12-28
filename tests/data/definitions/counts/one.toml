@@ -1,0 +1,40 @@
+[GetThing]
+samples = 3
+refused = { 1000 = 1 }
+
+[GetThing.reply]
+mode = { values = [[1, 2]] }
+
+[SetName]
+samples = 0
+
+[SetThings]
+samples = 0
+
+[GetPoints]
+samples = 0
+
+[GetName]
+samples = 4
+refused = { 1000 = 1 }
+reply_sizes = [56, 52]
+
+[GetName.reply]
+name = { values = [["ab", 1], ["", 2]] }
+
+[GetEvents]
+samples = 1
+
+[GetBoard]
+samples = 1
+
+[SetArea]
+samples = 1
+
+[DrawArea]
+samples = 12
+sizes = [76, 40]
+
+[DrawArea.request]
+shape = { distinct = 9 }
+scale = { values = [[0.44, 11], [inf, 1]] }

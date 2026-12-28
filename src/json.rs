@@ -7,13 +7,11 @@ use serde_json::{Map, Number, Value as Json, json};
 
 use crate::ast::{
     Answer, Attribute, CommonBlock, Condition, Element, Fact, Field, FieldType, FieldValue, Format,
-    FormatBlock, Front, Integer, Item, Layout, Level, Lifetime, Literal, Name, Page, PortKind,
-    PortPath, Property, Routine, RoutineBlock, Rule, Senders, Shape, Type, TypeMember, TypeName,
-    Value, ValueNumber, Wire,
+    FormatBlock, Front, Integer, Item, Layout, Lifetime, Literal, Name, Page, PortPath, Property,
+    Routine, RoutineBlock, Rule, Shape, Type, TypeMember, TypeName, Value, ValueNumber, Wire,
 };
-use crate::words::{
-    Access, Evidence, FormatKind, LifetimeKey, NameSource, NumberType, TypeKind, Who, Word,
-};
+use crate::old_words::OldWord;
+use crate::words::{Evidence, LifetimeKey, NumberType, Word};
 
 type Table = Map<String, Json>;
 
@@ -50,19 +48,9 @@ fn put_name(table: &mut Table, name: Option<&Name>) {
     }
 }
 
-const fn evidence_word(evidence: Evidence) -> &'static str {
-    match evidence {
-        Evidence::Recorded => "mac",
-        Evidence::Binary => "binary",
-        Evidence::Tested => "run",
-        Evidence::Inferred => "inferred",
-        Evidence::Header => "public",
-    }
-}
-
 fn put_evidence(table: &mut Table, key: &str, evidence: Option<Evidence>) {
     if let Some(evidence) = evidence {
-        put(table, key, evidence_word(evidence));
+        put(table, key, evidence.old_word());
     }
 }
 
@@ -166,15 +154,7 @@ fn routine_data(routine: &Routine) -> Table {
 
 fn type_data(definition: &Type) -> Table {
     let mut table = Table::new();
-    let kind = match definition.kind {
-        TypeKind::Id => "id",
-        TypeKind::Enum => "enum",
-        TypeKind::Flags => "flags",
-        TypeKind::Quantity => "number",
-        TypeKind::Struct => "struct",
-        TypeKind::Blob => "bytes",
-    };
-    put(&mut table, "kind", kind);
+    put(&mut table, "kind", definition.kind.old_word());
     match &definition.wire {
         None => {}
         Some(Wire::One(item)) => put(&mut table, "wire", item.word()),
@@ -196,12 +176,7 @@ fn type_data(definition: &Type) -> Table {
         attributes.source(),
         attributes.found_in(),
     ) {
-        let source = match source {
-            NameSource::Header => "public",
-            NameSource::Binary => "binary",
-            NameSource::Community => "community",
-        };
-        let apple = json!({"name": name.value, "source": source, "where": place.value});
+        let apple = json!({"name": name.value, "source": source.old_word(), "where": place.value});
         put(&mut table, "apple", apple);
     }
     for member in definition
@@ -258,19 +233,8 @@ fn value_data(value: &Value) -> Table {
 
 fn format_data(format: &Format) -> Table {
     let mut table = Table::new();
-    let kind = match format.kind {
-        FormatKind::Message => "message",
-        FormatKind::Record => "record",
-        FormatKind::Encoding => "data",
-        FormatKind::Shmem => "memory",
-    };
-    put(&mut table, "kind", kind);
-    let senders = match format.senders {
-        Senders::Server => "server",
-        Senders::Client => "client",
-        Senders::Both => "both",
-    };
-    put(&mut table, "sent_by", senders);
+    put(&mut table, "kind", format.kind.old_word());
+    put(&mut table, "sent_by", format.senders.old_word());
     put_text(&mut table, "summary", &format.front);
     put_evidence(&mut table, "summary_evidence", format.front.evidence());
     for block in format.blocks.iter().flat_map(|blocks| blocks.values()) {
@@ -297,10 +261,8 @@ fn put_page(table: &mut Table, page: &Page) {
     if let Some(mapped) = &page.mapped {
         put(table, "mapped", number(mapped));
     }
-    match page.access {
-        Some(Access::Read) => put(table, "access", "read"),
-        Some(Access::ReadWrite) => put(table, "access", "read and write"),
-        None => {}
+    if let Some(access) = page.access {
+        put(table, "access", access.old_word());
     }
     put_attributes(table, &page.front);
     put_evidence(table, "evidence", page.front.evidence());
@@ -347,12 +309,7 @@ fn put_type(table: &mut Table, ty: &FieldType) {
             put(table, "in", "memory");
         }
         FieldType::Port { kind, right } => {
-            let kind = match kind {
-                PortKind::Port => "port",
-                PortKind::MemoryEntry => "memory entry",
-                PortKind::Semaphore => "semaphore",
-            };
-            put(table, "type", kind);
+            put(table, "type", kind.old_word());
             put(table, "in", "port");
             put(table, "right", right.word());
         }
@@ -449,19 +406,8 @@ fn condition_data(condition: &Condition) -> Table {
 fn rule_data(rule: &Rule) -> Table {
     let mut table = Table::new();
     put(&mut table, "id", rule.id.value.replace('_', "-"));
-    let who = match rule.who {
-        Who::Server => "server",
-        Who::Client => "client",
-    };
-    put(&mut table, "who", who);
-    let level = match rule.level {
-        Level::Must => "MUST",
-        Level::MustNot => "MUST NOT",
-        Level::Should => "SHOULD",
-        Level::ShouldNot => "SHOULD NOT",
-        Level::May => "MAY",
-    };
-    put(&mut table, "level", level);
+    put(&mut table, "who", rule.who.word());
+    put(&mut table, "level", rule.level.old_word());
     put(&mut table, "text", rule.text.value.as_str());
     put_text(&mut table, "why", &rule.front);
     put_evidence(&mut table, "evidence", rule.front.evidence());

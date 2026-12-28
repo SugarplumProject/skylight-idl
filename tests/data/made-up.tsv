@@ -1,0 +1,13 @@
+# A comment.
+subsystem	msgh_id	reply_id	routine	argc	descr_count	max_reply_size	min_request_size	max_request_size	request_size_kind	request_complex
+S	100	200	GetThing	3	0	40	36	36	fixed	no
+S	101	201	SetName	3	0	36	64	80	variable	yes
+S	102	202	SetThings	3	0	36	40	72	variable	no
+S	103	203	GetPoints	3	0	56	48	48	fixed	no
+S	104	204	GetName	3	0	60	36	36	fixed	no
+S	105	205	GetEvents	3	0	56	24	24	fixed	no
+S	106	206	GetBoard	3	0	40	24	24	fixed	no
+S	107	207	SetArea	3	0	36	56	56	fixed	yes
+S	108	208	DrawArea	3	0	36	40	104	variable	no
+S	109	209	GetMost	3	1	56	48		variable	yes
+S	110	210	GetLost	3	1	56			unknown	

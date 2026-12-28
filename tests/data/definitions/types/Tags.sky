@@ -1,0 +1,20 @@
+/// What a thing can do.
+#[binary, hex]
+#[apple = "CGThingTags", source = community, found_in = "CGSThing.h"]
+flags Tags: u64 {
+    /// It stays.
+    #[header, apple = "kCGStay"] STICKY = 1 << 11,
+    /// Ignored.
+    #[inferred] others,
+
+    #[recorded]
+    lifetime { made_by: "The server.", ends_with: "Never.", after_end: "Nothing." }
+
+    facts {
+        #[tested] "A thing has them from the start.",
+    }
+
+    unknowns {
+        "What the other bits do.",
+    }
+}

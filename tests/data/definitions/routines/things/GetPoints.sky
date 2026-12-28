@@ -1,0 +1,15 @@
+/// Gets points.
+routine GetPoints = 103 on connection, session {
+    request {
+        /// Where to start.
+        #[recorded] from: Point,
+        #[recorded, unknown] _: [u32; 2],
+    }
+
+    reply {
+        /// All of them.
+        #[recorded] points: Memory<[Point]>,
+        /// How many.
+        #[recorded] count: CountOf<points>,
+    }
+}

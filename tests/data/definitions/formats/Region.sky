@@ -1,0 +1,24 @@
+/// An area made of rectangles.
+encoding Region from server, client {
+    layout "A region" {
+        /// The smallest `i32`.
+        #[recorded] start: i32,
+        /// The bands, with a y between each two.
+        #[recorded] bands: ["Each band"],
+        /// The largest `i32`.
+        #[recorded] end: i32,
+    }
+
+    layout "Each band" {
+        /// 2 plus the number of x coordinates.
+        #[recorded] count: i32,
+        /// Left and right edges.
+        #[recorded] x: [i32],
+        /// Where the next band begins.
+        #[recorded] y: i32,
+    }
+
+    examples {
+        "SetArea.box",
+    }
+}

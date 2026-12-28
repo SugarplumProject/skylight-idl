@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use crate::ast::{
-    Answer, Bits, Content, Field, FieldType, File, Format, FormatBlock, Integer, Item, List,
-    Routine, RoutineBlock, Type, TypeMember, ValueNumber,
+    Answer, Bits, Common, Content, Field, FieldType, File, Format, FormatBlock, Integer, Item,
+    List, Routine, RoutineBlock, Type, TypeMember, ValueNumber,
 };
 use crate::diagnostic::Diagnostic;
 use crate::source::Span;

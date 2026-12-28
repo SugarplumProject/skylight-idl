@@ -1,10 +1,11 @@
 //! One part of an item at a time, for those who only read it.
 
 use super::{
-    Attribute, Attributes, Bits, CommonBlock, ErrorStatus, Fact, Field, Format, FormatBlock, Front,
-    Integer, Item, Layout, Lifetime, List, Page, Routine, RoutineBlock, Rule, Text, Type,
-    TypeMember, Value,
+    Attribute, Attributes, Bits, CommonBlock, ErrorStatus, Fact, Field, FieldType, Format,
+    FormatBlock, Front, Integer, Item, Layout, Lifetime, List, Name, Page, Routine, RoutineBlock,
+    Rule, Shape, Text, Type, TypeMember, TypeName, Value,
 };
+use crate::source::Span;
 use crate::words::{AttributeWord, Evidence, NameSource};
 
 /// Methods that give what is in one variant.
@@ -178,36 +179,13 @@ impl Format {
     }
 }
 
-impl Item {
+/// What a routine, a type and a format can all have.
+pub trait Common {
     /// The blocks that every item can have.
-    fn common(&self) -> Vec<&CommonBlock> {
-        match self {
-            Self::Routine(routine) => routine
-                .all()
-                .filter_map(|block| match block {
-                    RoutineBlock::Common(_, block) => Some(block),
-                    _ => None,
-                })
-                .collect(),
-            Self::Type(definition) => definition
-                .all()
-                .filter_map(|member| match member {
-                    TypeMember::Common(_, block) => Some(block),
-                    _ => None,
-                })
-                .collect(),
-            Self::Format(format) => format
-                .all()
-                .filter_map(|block| match block {
-                    FormatBlock::Common(_, block) => Some(block),
-                    _ => None,
-                })
-                .collect(),
-        }
-    }
+    fn common(&self) -> Vec<&CommonBlock>;
 
     /// What is known.
-    pub fn facts(&self) -> impl Iterator<Item = &Fact> {
+    fn facts(&self) -> impl Iterator<Item = &Fact> {
         let lists = self.common().into_iter().filter_map(|block| match block {
             CommonBlock::Facts(facts) => Some(facts),
             _ => None,
@@ -216,7 +194,7 @@ impl Item {
     }
 
     /// What the sides have to do.
-    pub fn rules(&self) -> impl Iterator<Item = &Rule> {
+    fn rules(&self) -> impl Iterator<Item = &Rule> {
         let lists = self.common().into_iter().filter_map(|block| match block {
             CommonBlock::Rules(rules) => Some(rules),
             _ => None,
@@ -225,11 +203,73 @@ impl Item {
     }
 
     /// What is not known.
-    pub fn unknowns(&self) -> impl Iterator<Item = &Text> {
+    fn unknowns(&self) -> impl Iterator<Item = &Text> {
         let lists = self.common().into_iter().filter_map(|block| match block {
             CommonBlock::Unknowns(texts) => Some(texts),
             _ => None,
         });
         lists.flat_map(List::values)
+    }
+}
+
+impl Common for Routine {
+    fn common(&self) -> Vec<&CommonBlock> {
+        let blocks = self.all().filter_map(|block| match block {
+            RoutineBlock::Common(_, block) => Some(block),
+            _ => None,
+        });
+        blocks.collect()
+    }
+}
+
+impl Common for Type {
+    fn common(&self) -> Vec<&CommonBlock> {
+        let blocks = self.all().filter_map(|member| match member {
+            TypeMember::Common(_, block) => Some(block),
+            _ => None,
+        });
+        blocks.collect()
+    }
+}
+
+impl Common for Format {
+    fn common(&self) -> Vec<&CommonBlock> {
+        let blocks = self.all().filter_map(|block| match block {
+            FormatBlock::Common(_, block) => Some(block),
+            _ => None,
+        });
+        blocks.collect()
+    }
+}
+
+impl Common for Item {
+    fn common(&self) -> Vec<&CommonBlock> {
+        match self {
+            Self::Routine(routine) => routine.common(),
+            Self::Type(definition) => definition.common(),
+            Self::Format(format) => format.common(),
+        }
+    }
+}
+
+impl Field {
+    /// Where a message points: the name, or what stands in front of a field without one.
+    #[must_use]
+    pub fn place(&self) -> Span {
+        let name = self.name.as_ref().map(|name| name.span);
+        name.or(self.front.attributes.first).unwrap_or_default()
+    }
+
+    /// The type with a definition that it has, or whose list or memory it is.
+    #[must_use]
+    pub fn named_type(&self) -> Option<&Name> {
+        let (FieldType::Inline(shape) | FieldType::Memory(shape)) = self.ty.as_ref()? else {
+            return None;
+        };
+        let (Shape::One(element) | Shape::Times(element, _) | Shape::List(element)) = shape;
+        match &element.name {
+            TypeName::Named(name) => Some(name),
+            TypeName::Number(_) | TypeName::Plain(_) => None,
+        }
     }
 }

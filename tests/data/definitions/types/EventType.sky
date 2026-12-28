@@ -1,0 +1,6 @@
+/// What happened.
+#[header]
+enum EventType: u32 {
+    #[header] PRESSED = 1,
+    #[header] ENTERED = 8,
+}

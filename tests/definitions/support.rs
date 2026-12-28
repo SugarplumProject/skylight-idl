@@ -1,0 +1,128 @@
+//! What the tests share.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use skylight_idl::checks::check;
+use skylight_idl::definitions::{Definitions, Table};
+use skylight_idl::diagnostic::Diagnostic;
+use skylight_idl::parser::parse;
+use skylight_idl::source::Source;
+
+/// The name of the table in the set.
+pub(crate) const TABLE: &str = "made-up.tsv";
+const RECORDINGS: &str = "recordings.toml";
+
+/// The texts of all files, by their paths in the folder of the definitions.
+#[derive(Clone)]
+pub(crate) struct Set(BTreeMap<String, String>);
+
+fn read(folder: &Path, below: &str, files: &mut BTreeMap<String, String>) {
+    for entry in std::fs::read_dir(folder.join(below)).expect("a folder with test data") {
+        let entry = entry.expect("a file");
+        let name = entry.file_name().into_string().expect("a name");
+        let path = if below.is_empty() {
+            name
+        } else {
+            format!("{below}/{name}")
+        };
+        if entry.path().is_dir() {
+            read(folder, &path, files);
+        } else {
+            let text = std::fs::read_to_string(entry.path()).expect("a text");
+            files.insert(path, text);
+        }
+    }
+}
+
+impl Set {
+    /// The definitions in `tests/data`.
+    pub(crate) fn new() -> Self {
+        let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data"));
+        let mut files = BTreeMap::new();
+        read(&data.join("definitions"), "", &mut files);
+        let table = std::fs::read_to_string(data.join(TABLE)).expect("the table");
+        files.insert(TABLE.to_owned(), table);
+        Self(files)
+    }
+
+    pub(crate) fn text(&self, path: &str) -> String {
+        self.0[path].clone()
+    }
+
+    /// The same without one of the files.
+    #[track_caller]
+    pub(crate) fn without(mut self, path: &str) -> Self {
+        self.0.remove(path).expect("a file");
+        self
+    }
+
+    /// The same with another file.
+    pub(crate) fn with(mut self, path: &str, text: &str) -> Self {
+        self.0.insert(path.to_owned(), text.to_owned());
+        self
+    }
+
+    /// The same with another text in one place of a file.
+    #[track_caller]
+    pub(crate) fn replace(mut self, path: &str, old: &str, new: &str) -> Self {
+        let text = self.0.get_mut(path).expect("a file");
+        assert!(text.contains(old), "{old:?} is not in {path}");
+        *text = text.replacen(old, new, 1);
+        self
+    }
+
+    /// Everything, or what is wrong with single files.
+    pub(crate) fn load(&self) -> Result<(Definitions, Table), Vec<String>> {
+        let source = |path: &str| Source::new(path, self.0[path].as_str());
+        let mut problems = Vec::new();
+        let recordings = Definitions::new(source(RECORDINGS));
+        let mut definitions = recordings.map_err(|error| vec![shown(RECORDINGS, &error)])?;
+        for path in self.0.keys() {
+            let source = source(path);
+            let (folder, file) = path.rsplit_once('/').unwrap_or(("", path));
+            let subject = folder.rsplit('/').next().unwrap_or_default();
+            let (name, extension) = file.rsplit_once('.').expect("an extension");
+            let added = match (extension, subject) {
+                ("sky", _) => match parse(&source) {
+                    Ok(parsed) => {
+                        let errors = check(&parsed, Some(file));
+                        problems.extend(errors.iter().map(|error| shown(path, error)));
+                        definitions.add(folder, source, parsed)
+                    }
+                    Err(error) => Err(error),
+                },
+                ("toml", "counts") => definitions.add_counts(name, source),
+                ("toml", "vectors") => definitions.add_vectors(name, source),
+                _ => Ok(()),
+            };
+            problems.extend(added.err().map(|error| shown(path, &error)));
+        }
+        let table = Table::parse("made-up", &source(TABLE));
+        let table = table.map_err(|error| vec![shown(TABLE, &error)])?;
+        if problems.is_empty() {
+            Ok((definitions, table))
+        } else {
+            Err(problems)
+        }
+    }
+
+    /// Everything that is wrong, as `path: message`.
+    pub(crate) fn problems(&self) -> Vec<String> {
+        self.load().err().unwrap_or_default()
+    }
+}
+
+fn shown(path: &str, error: &Diagnostic) -> String {
+    format!("{path}: {}", error.message)
+}
+
+/// Changes one text in a file, and expects a problem of that file or of another one that says so.
+#[track_caller]
+pub(crate) fn broken(path: &str, old: &str, new: &str, expected: &str) {
+    let problems = Set::new().replace(path, old, new).problems();
+    assert!(
+        problems.iter().any(|problem| problem.contains(expected)),
+        "{expected:?} is not in {problems:#?}"
+    );
+}

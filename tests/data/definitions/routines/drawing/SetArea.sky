@@ -1,0 +1,8 @@
+/// Sets where a thing is.
+routine SetArea = 107 on connection -> status {
+    request {
+        #[recorded] area: Memory<Region>,
+        /// Its size.
+        #[recorded] area_size: SizeOf<area>,
+    }
+}

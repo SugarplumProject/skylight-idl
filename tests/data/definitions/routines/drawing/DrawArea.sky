@@ -1,0 +1,10 @@
+/// Draws in a part of a thing.
+routine DrawArea = 108 on connection -> #[tested] none {
+    request {
+        /// The size of the area.
+        #[recorded, max = 64] shape_size: SizeOf<shape>,
+        #[recorded, tally] shape: Region,
+        /// Pixels for each point.
+        #[recorded] scale: f32,
+    }
+}

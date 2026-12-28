@@ -1,0 +1,7 @@
+/// Gets a page that says which things there are.
+routine GetBoard = 106 on session {
+    reply {
+        /// The page, see [the board](format:board).
+        #[recorded] board: MemoryEntry<MOVE_SEND>,
+    }
+}

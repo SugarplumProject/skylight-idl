@@ -18,10 +18,13 @@
 
 pub mod ast;
 pub mod checks;
+pub mod definitions;
 pub mod diagnostic;
 pub mod formatter;
 pub mod json;
 mod lexer;
+mod old_words;
 pub mod parser;
 pub mod source;
+pub mod value;
 pub mod words;

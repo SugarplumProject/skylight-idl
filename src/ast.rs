@@ -12,6 +12,7 @@ mod formats;
 mod routine;
 mod types;
 
+pub use access::Common;
 pub use attributes::{Attribute, Attributes, Bits, Front, Spanned};
 pub use common::{CommonBlock, Condition, Fact, Level, Literal, Path, Property, Rule};
 pub use fields::{Element, Field, FieldType, FieldValue, PortKind, Shape, TypeName};

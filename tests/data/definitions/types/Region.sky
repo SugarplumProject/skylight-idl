@@ -1,0 +1,3 @@
+/// An area, see [its format](format:region).
+#[recorded]
+blob Region: [i32];

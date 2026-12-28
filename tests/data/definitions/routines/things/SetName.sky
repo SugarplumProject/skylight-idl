@@ -1,0 +1,10 @@
+/// Names a thing.
+routine SetName = 101 on connection -> #[tested] none {
+    request {
+        #[recorded] value: Memory<PropertyList>,
+        /// Which one.
+        #[recorded, max = 16] key: str,
+        /// Its size.
+        #[recorded] value_size: SizeOf<value>,
+    }
+}

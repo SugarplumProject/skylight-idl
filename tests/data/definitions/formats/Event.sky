@@ -1,0 +1,52 @@
+/// A record of the [event stream](format:event-stream).
+#[recorded]
+record Event from server {
+    layout "An event" {
+        /// A format word.
+        #[recorded, seen = "3 in every sample"] format: Be<u32>,
+        /// Fields until the end.
+        #[recorded] fields: ["Each field"],
+    }
+
+    layout "Each field" {
+        /// Which field it is.
+        #[recorded] key: u32,
+        /// The values.
+        #[recorded] values: bytes,
+    }
+
+    layout "The bits of a key" {
+        /// The id of the field.
+        #[recorded, bits(0..=11)] field_id,
+        #[recorded, bits(12..=15)] value_type {
+            /// Whole numbers.
+            #[recorded] 4,
+            /// Floats.
+            #[recorded] 12,
+        },
+    }
+
+    /// These are always first.
+    #[folded]
+    layout "Every event" {
+        /// What happened.
+        #[recorded] type: EventType = 55,
+        #[recorded, unknown, seen = "0 in every sample"] _: u32 = 53,
+        /// Where the pointer is.
+        #[recorded, events = "all"] location: [Be<f32>; 2] = 56,
+    }
+
+    layout "Some events" {
+        /// How far it scrolls.
+        #[recorded, note = "Apple has another name for it."] lines: i32 = 11,
+        /// What the device said.
+        #[inferred] device_event: bytes = 109,
+        /// What a key types.
+        #[recorded] text: [u32] = 82,
+        #[recorded, hex] tags: Tags = 61,
+    }
+
+    examples {
+        "GetEvents.both",
+    }
+}

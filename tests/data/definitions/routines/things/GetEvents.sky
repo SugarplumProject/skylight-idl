@@ -1,0 +1,9 @@
+/// Gets what happened, as an [event stream](format:event-stream).
+routine GetEvents = 105 on connection {
+    reply {
+        /// The stream.
+        #[recorded] events: Memory<bytes>,
+        /// Its size.
+        #[recorded] events_size: SizeOf<events>,
+    }
+}

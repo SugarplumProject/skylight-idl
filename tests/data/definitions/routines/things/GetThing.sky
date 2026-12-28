@@ -1,0 +1,28 @@
+/// Gets a thing.
+routine GetThing = 100 on connection {
+    request {
+        #[recorded] thing: ThingId,
+    }
+
+    reply {
+        /// How it is, see [Mode].
+        #[binary] mode: Mode,
+    }
+
+    errors {
+        /// No such `thing`.
+        #[recorded] 1000,
+    }
+
+    facts {
+        #[recorded] "It answers." holds {
+            { thing: 7 } => { mode: 1 } count 2,
+        },
+    }
+
+    rules {
+        /// The client waits.
+        #[binary]
+        server must answer { "answer" }
+    }
+}
