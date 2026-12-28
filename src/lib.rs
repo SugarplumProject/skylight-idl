@@ -4,6 +4,7 @@
 //! The specification is `docs/SYNTAX.md` in the repository. Its rules have numbers such as L4, which this code names.
 
 pub mod ast;
+pub mod checks;
 pub mod diagnostic;
 mod lexer;
 pub mod parser;
