@@ -20,6 +20,7 @@ pub mod ast;
 pub mod checks;
 pub mod diagnostic;
 pub mod formatter;
+pub mod json;
 mod lexer;
 pub mod parser;
 pub mod source;
