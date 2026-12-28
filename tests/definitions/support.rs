@@ -6,6 +6,7 @@ use std::path::Path;
 use skylight_idl::checks::check;
 use skylight_idl::definitions::{Definitions, Table};
 use skylight_idl::diagnostic::Diagnostic;
+use skylight_idl::layout::{Layouts, Length, Message, Part};
 use skylight_idl::parser::parse;
 use skylight_idl::source::Source;
 
@@ -107,6 +108,12 @@ impl Set {
         }
     }
 
+    /// Everything, which has to be fine as single files.
+    #[track_caller]
+    pub(crate) fn loaded(&self) -> (Definitions, Table) {
+        self.load().expect("files without an error")
+    }
+
     /// Everything that is wrong, as `path: message`.
     pub(crate) fn problems(&self) -> Vec<String> {
         self.load().err().unwrap_or_default()
@@ -125,4 +132,38 @@ pub(crate) fn broken(path: &str, old: &str, new: &str, expected: &str) {
         problems.iter().any(|problem| problem.contains(expected)),
         "{expected:?} is not in {problems:#?}"
     );
+}
+
+/// The layouts of the definitions, for as long as the closure runs.
+#[track_caller]
+pub(crate) fn with_layouts<T>(set: &Set, run: impl FnOnce(&Layouts<'_>) -> T) -> T {
+    let (definitions, _) = set.loaded();
+    run(&Layouts::new(&definitions))
+}
+
+/// Each part with its offset as a reader sees it, such as `36 + 4n`.
+pub(crate) fn offsets(message: &Message<'_>) -> Vec<(String, String)> {
+    let offset = |part: &Part<'_>| {
+        let mut text = part.at.to_string();
+        for (varying, letter) in part.after.iter().zip(["n", "m", "k"]) {
+            let each = match varying.each {
+                1 => String::new(),
+                each => each.to_string(),
+            };
+            text += &format!(" + {each}{letter}");
+        }
+        text
+    };
+    let parts = message.parts.iter();
+    parts
+        .map(|part| (part.name.clone(), offset(part)))
+        .collect()
+}
+
+/// The size of a part, if it is fixed.
+pub(crate) const fn size(part: &Part<'_>) -> Option<u64> {
+    match part.length {
+        Length::Fixed(size) => Some(size),
+        Length::Varies(_) => None,
+    }
 }

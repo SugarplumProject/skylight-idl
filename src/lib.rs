@@ -22,6 +22,8 @@ pub mod definitions;
 pub mod diagnostic;
 pub mod formatter;
 pub mod json;
+mod known;
+pub mod layout;
 mod lexer;
 mod old_words;
 pub mod parser;
