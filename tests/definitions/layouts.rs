@@ -183,7 +183,13 @@ fn a_type_in_words() {
             "/// A.\n#[binary]\nstruct Flags { #[binary] a: u8, #[binary] b: [u8; 5] }\n",
         );
     with_layouts(&set, |layouts| {
-        let words = |name| layouts.types.on_wire(ItemType::Named(name)).expect("words");
+        let words = |name| {
+            layouts
+                .types
+                .on_wire(ItemType::Named(name))
+                .expect("words")
+                .to_string()
+        };
         assert_eq!(words("ThingId"), "u32");
         assert_eq!(words("Uuid"), "u8[16]");
         assert_eq!(words("Point"), "i32[2]");

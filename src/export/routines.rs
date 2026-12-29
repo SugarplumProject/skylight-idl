@@ -5,14 +5,14 @@ use serde_json::{Value as Json, json};
 use super::formats::vector_data;
 use super::seen::seen_data;
 use super::{Exporter, at, said, some, tables, value_data};
-use crate::ast::{Answer, ErrorStatus, List, Routine};
+use crate::ast::{Answer, List, Routine};
 use crate::decode::{ReadMessage, read_vector};
-use crate::definitions::{FiledRoutine, Status, Vector, Way};
+use crate::definitions::{FiledRoutine, Vector, Way};
 use crate::diagnostic::Diagnostic;
 use crate::json::{Table, field_data, number, put, routine_data};
 use crate::layout::{Misfit, Part, PartField, Role};
 use crate::old_words::OldWord;
-use crate::words::{AttributeWord, Evidence, NumberType, Word};
+use crate::words::{NumberType, Word};
 
 impl<'a> Exporter<'a> {
     pub(super) fn of_routine(
@@ -73,8 +73,8 @@ impl<'a> Exporter<'a> {
         for (part, field) in message.fields() {
             let entry = self.message_field(part, field, way, |index| &message.parts[index].name);
             let mut entry = entry.map_err(at(routine.name.span))?;
-            if let Some(seen) = seen_data(self.layouts.definitions, name, way, &part.name) {
-                put(&mut entry, "seen", seen);
+            if let Some(seen) = self.layouts.definitions.seen(name, way, &part.name) {
+                put(&mut entry, "seen", seen_data(&seen));
             }
             fields.push(entry);
         }
@@ -101,33 +101,31 @@ impl<'a> Exporter<'a> {
         way: Way,
         name_of: impl Fn(usize) -> &'m String,
     ) -> Result<Table, Misfit> {
-        /// What the numbers in front of an inline string say. No definition has them, so their texts are here.
+        /// The data of a field. The numbers in front of an inline string have theirs too.
         fn field_table(field: PartField<'_>, way: Way) -> Table {
-            let mut table = Table::new();
             let (string, is_length) = match field {
                 PartField::Written(field) => return field_data(field),
                 PartField::TextOffset(string) => (string, false),
                 PartField::TextLength(string) => (string, true),
             };
+            let mut table = Table::new();
             put(&mut table, "type", NumberType::U32.word());
             if is_length {
                 let name = string.name.as_ref().map_or("", |name| &name.value);
                 put(&mut table, "length_of", name);
                 if let Some(max) = string.front.attributes.max() {
                     put(&mut table, "max", number(max));
-                    let meaning =
-                        format!("Length of `{name}` with its NUL, at most {}.", max.value);
-                    put(&mut table, "meaning", meaning);
                 }
-            } else {
-                let ignored = match way {
-                    Way::Request => "The server does not read it.",
-                    Way::Reply => "It is not initialized.",
-                };
-                let ignored = format!("The string's offset word. {ignored}");
-                put(&mut table, "ignored", ignored);
             }
-            put(&mut table, "evidence", Evidence::Binary.old_word());
+            if let Some(word) = field.string_word(way) {
+                let key = if word.is_ignored {
+                    "ignored"
+                } else {
+                    "meaning"
+                };
+                put(&mut table, key, word.text);
+                put(&mut table, "evidence", word.evidence.old_word());
+            }
             table
         }
 
@@ -151,7 +149,11 @@ impl<'a> Exporter<'a> {
             (Role::Memory | Role::Port, _) => table.extend(some(&data, &["in", "right"])),
             (Role::Text, _) => put(&mut table, "wire", "text"),
             (Role::Bytes, _) => put(&mut table, "wire", "bytes"),
-            (_, Some(ty)) => put(&mut table, "wire", self.layouts.types.on_wire(ty)?),
+            (_, Some(ty)) => put(
+                &mut table,
+                "wire",
+                self.layouts.types.on_wire(ty)?.to_string(),
+            ),
             (_, None) => {}
         }
         let keys = ["list", "times", "size_of", "length_of", "count_of", "max"];
@@ -160,27 +162,15 @@ impl<'a> Exporter<'a> {
         Ok(table)
     }
 
-    /// The errors in their order. `refused` has how many requests got the status, by recording. If several errors have the same
-    /// code, it is with the one that was recorded.
+    /// The errors in their order. `refused` has how many requests got the status, by recording.
     fn errors(&self, routine: &Routine, data: &Table) -> Vec<Json> {
-        let errors = || routine.errors().into_iter().flat_map(List::values);
-        let is_the_one = |error: &ErrorStatus| {
-            let has_code = |other: &&ErrorStatus| other.code.value == error.code.value;
-            error.front.attributes.has(AttributeWord::InRecordings)
-                || errors().filter(has_code).count() == 1
-        };
-        let entries = errors().zip(tables(data, "error")).map(|(error, data)| {
+        let errors = routine.errors().into_iter().flat_map(List::values);
+        let entries = errors.zip(tables(data, "error")).map(|(error, data)| {
             let mut entry = some(data, &["code", "when", "evidence"]);
-            if is_the_one(error) {
-                let name = &routine.name.value;
-                let refused = self
-                    .layouts
-                    .definitions
-                    .refused(name, Status(error.code.value));
-                let refused = by_recording(refused);
-                if !refused.is_empty() {
-                    put(&mut entry, "refused", refused);
-                }
+            let refused = self.layouts.definitions.refused_with(routine, error);
+            let refused = by_recording(refused);
+            if !refused.is_empty() {
+                put(&mut entry, "refused", refused);
             }
             Json::Object(entry)
         });

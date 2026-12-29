@@ -44,7 +44,7 @@ for (name, document) in &loaded.definitions.routines {
 
 - `folder` reads a folder with its table and says which files that were, for a build script. It checks each file alone, and `checks::check_all` compares them.
 - `parser` reads one file into the types of `ast`, `checks` finds what is wrong with it, and `formatter` writes it again.
-- `definitions` holds all files together.
+- `definitions` holds all files together. It also says what was seen in all recordings (`Definitions::seen`).
 - `layout` says where each field is, and `decode` reads bytes with that.
 
 `json` and `export` are only for the time until the programs that read JSON are gone ([SugarplumProject/sugarplum#225](https://github.com/SugarplumProject/sugarplum/issues/225)).

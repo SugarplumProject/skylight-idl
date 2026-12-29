@@ -7,4 +7,5 @@ mod folder;
 mod formats;
 mod layouts;
 mod loading;
+mod seen;
 mod support;
