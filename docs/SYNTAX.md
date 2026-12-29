@@ -287,7 +287,7 @@ All other blocks (`request`, `reply`, `errors`, `facts`, `rules`, `unknowns` and
 
 **A7** `plain` says that we know what a number is, and that it is no more than a number. It is only allowed where the number has no type: `u32`, `[u32; 6]`, `Memory<[u32]>`, `Be<u32>`, or a struct with such a number in it, `Size<u32>`.
 
-**A8** `none` names the value which says that there is none, such as no owner or no limit. It is an integer that the number of the field can have, or `min` or `max` for its smallest or its largest value. For a float, the smallest value is the most negative one that is finite. Only a field with one number can have it: no list, no `[…; n]`, no struct, no bytes and no port.
+**A8** `none` names the value which says that there is none, such as no owner or no limit. It is an integer that the number of the field can have exactly, or `min` or `max` for its smallest or its largest value. For a float, the smallest value is the most negative one that is finite. Only a field with one number can have it: no list, no `[…; n]`, no struct, no bytes and no port.
 
 ```rust
 /// The process that gets the keys.
@@ -338,7 +338,7 @@ All other blocks (`request`, `reply`, `errors`, `facts`, `rules`, `unknowns` and
 
 `Memory<…>` holds a number, a name, `bytes` or a list of numbers or names.
 
-**T5** A type with a definition can have one argument in `<…>`: a number, or again a type with or without an argument. It stands wherever the name of a type can, also in `Be<…>`, `Memory<…>`, `[…]` and `[…; n]`. At most 8 types are in each other. What the argument says depends on the kind of the type:
+**T5** A type with a definition can have one argument in `<…>`: a number, or again a type with or without an argument. It stands wherever the name of a type can, also in `Be<…>`, `Memory<…>`, `[…]` and `[…; n]`. At most 8 types are in each other, and a type has at most 4096 structs in it. What the argument says depends on the kind of the type:
 
 | Kind | Argument | Example |
 | --- | --- | --- |
@@ -708,7 +708,7 @@ Three kinds of checks, by what they need to know:
 - `port` in `page` is a port in the reply of a routine.
 - A field needs a text, `unknown`, values, or a type with a definition. Only an `unknown` field has no name. What is "always" so goes in `seen`.
 - In a layout with offsets, no field starts before the one in front of it ends, and the last one ends inside of the page.
-- A field that has only a key is in `Event`, with a type. There, a key is in only one layout.
+- A field that has only a key is in `Event`, with a type. There, a key is in only one layout, and so is the name of a field with a key.
 - Each example is a vector with one piece of memory, and the format describes it to its last byte.
 
 **C9** Counts and vectors:

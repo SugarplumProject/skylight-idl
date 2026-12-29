@@ -435,6 +435,17 @@ fn a8_none_is_a_value_of_one_number() {
             "#[binary, none = -1, plain] a: u32,",
             &["4:26: a `u32` is from 0 to 4294967295"],
         ),
+        // A float has not every integer: 2^24 + 1 is the first that an `f32` leaves out.
+        (
+            Request,
+            "#[binary, none = 16777216, plain] a: f32, #[binary, none = 16777218, plain] b: f32, #[binary, none = -16777217, plain] c: f64,",
+            &[],
+        ),
+        (
+            Request,
+            "#[binary, none = -16777217, plain] a: f32,",
+            &["4:26: no `f32` is exactly this number"],
+        ),
         (
             Request,
             "#[binary, none = 256] a: Bool<u8>,",

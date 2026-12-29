@@ -30,6 +30,23 @@ impl<'a> Checker<'a> {
             }
         }
 
+        /// So is a name, because a program that reads events has one list of all fields.
+        fn names_once(format: &Format, found: &mut Vec<Diagnostic>) {
+            let mut first = BTreeMap::new();
+            let fields = format.layouts().flat_map(|layout| layout.fields.values());
+            for name in fields
+                .filter(|field| field.key.is_some())
+                .filter_map(|field| field.name.as_ref())
+            {
+                if let Some(first) = first.get(&name.value) {
+                    let what = format!("the field `{}`", name.value);
+                    found.push(Diagnostic::twice(what, *first, name.span));
+                } else {
+                    first.insert(&name.value, name.span);
+                }
+            }
+        }
+
         let mut found = Vec::new();
         if let Some(page) = format.page() {
             found.extend(self.page_port(page));
@@ -47,6 +64,7 @@ impl<'a> Checker<'a> {
         }
         if format.name.value == EVENT {
             keys_once(format, &mut found);
+            names_once(format, &mut found);
         }
         if let Err(Misfit(message)) = self.read_examples(&format.name.value) {
             found.push(Diagnostic::error(format.name.span, message));

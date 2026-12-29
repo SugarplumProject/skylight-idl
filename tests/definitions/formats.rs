@@ -264,6 +264,13 @@ fn mistakes_are_problems() {
         "lines: i32 = 55",
         "the field 55 is there twice",
     );
+    // In another layout too.
+    broken(
+        EVENT,
+        "lines: i32 = 11",
+        "location: i32 = 11",
+        "the field `location` is there twice",
+    );
     broken(
         STREAM,
         "SizeOf<record>",

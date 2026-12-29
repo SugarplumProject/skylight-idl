@@ -193,6 +193,10 @@ pub struct Types<'a> {
     laid: BTreeMap<&'a str, Result<Option<Laid<'a>>, Misfit>>,
 }
 
+/// How many structs one type can have in it, each as often as it is there. More would take too long, because one with an argument is
+/// worked out each time.
+const MOST_STRUCTS: u32 = 4096;
+
 /// How many bytes a number has.
 #[must_use]
 pub const fn number_size(number: NumberType) -> u64 {
@@ -243,11 +247,14 @@ impl<'a> Types<'a> {
             }
             (_, TypeKind::Unit) => Ok(None),
             (None, _) => match &definition.parameter {
-                None => self.fields(definition, None).map(Some),
+                None => self
+                    .fields(definition, None, &mut { MOST_STRUCTS })
+                    .map(Some),
                 Some(parameter) => {
                     // The smallest argument finds what is wrong with every other one too.
                     let smallest = ItemType::Number(NumberType::U8);
-                    self.fields(definition, Some((parameter, &smallest)))?;
+                    let left = &mut { MOST_STRUCTS };
+                    self.fields(definition, Some((parameter, &smallest)), left)?;
                     Ok(None)
                 }
             },
@@ -265,13 +272,16 @@ impl<'a> Types<'a> {
         }
     }
 
-    /// A struct, with the argument in place of its parameter.
+    /// A struct, with the argument in place of its parameter. `left` is how many more there can be.
     fn fields(
         &self,
         definition: &'a Type,
         argument: Option<(&Name, &ItemType<'a>)>,
+        left: &mut u32,
     ) -> Result<Laid<'a>, Misfit> {
         let name = &definition.name.value;
+        let too_many = || Misfit(format!("this has more than {MOST_STRUCTS} structs in it"));
+        *left = left.checked_sub(1).ok_or_else(too_many)?;
         let mut at = 0;
         let mut fields = Vec::new();
         let mut numbers = Vec::new();
@@ -281,7 +291,7 @@ impl<'a> Types<'a> {
             if let Some((parameter, argument)) = argument {
                 items.ty = items.ty.replace(&parameter.value, argument);
             }
-            let one = self.laid(&items.ty)?;
+            let one = self.laid_with(&items.ty, left)?;
             let size = limited(one.size.checked_mul(items.times))?;
             numbers.push(one.only);
             fields.push(StructField { field, items, at });
@@ -310,8 +320,13 @@ impl<'a> Types<'a> {
                 .is_some_and(|definition| definition.kind == TypeKind::Blob)
     }
 
-    /// One item. A type with an argument is worked out each time.
+    /// One item.
     fn laid(&self, ty: &ItemType<'a>) -> Result<Cow<'_, Laid<'a>>, Misfit> {
+        self.laid_with(ty, &mut { MOST_STRUCTS })
+    }
+
+    /// One item with at most `left` structs in it. A type with an argument is worked out each time.
+    fn laid_with(&self, ty: &ItemType<'a>, left: &mut u32) -> Result<Cow<'_, Laid<'a>>, Misfit> {
         let name = match ty {
             ItemType::Number(number) | ItemType::Bool(number) => {
                 return Laid::numbers(*number, 1).map(Cow::Owned);
@@ -334,7 +349,7 @@ impl<'a> Types<'a> {
         let definition = definition.ok_or_else(|| Misfit(format!("no type `{name}`")))?;
         let laid = match (definition.kind, &definition.wire, &definition.parameter) {
             (TypeKind::Struct, _, Some(parameter)) => {
-                self.fields(definition, Some((parameter, argument)))?
+                self.fields(definition, Some((parameter, argument)), left)?
             }
             (TypeKind::Struct, _, None) => {
                 return Err(Misfit(format!("`{name}` has no parameter")));

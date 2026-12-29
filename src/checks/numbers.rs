@@ -65,8 +65,20 @@ pub(super) fn not_one_number(field: &Field) -> Option<Diagnostic> {
     Some(Diagnostic::error(none.span, message))
 }
 
-/// The value of `none` is none that the number can have. A float can have every integer of the language.
+/// The value of `none` is none that the number can have.
 pub(super) fn out_of_range(none: &NoneValue, number: NumberType) -> Option<Diagnostic> {
+    /// A float has an integer exactly if the digits between its first and its last 1 fit.
+    fn not_exact(integer: &Integer, number: NumberType, digits: u32) -> Option<Diagnostic> {
+        let value = integer.value.unsigned_abs();
+        let odd = value.checked_shr(value.trailing_zeros()).unwrap_or(0);
+        let needed = u128::BITS - odd.leading_zeros();
+        let message = format!("no `{number}` is exactly this number");
+        (needed > digits).then(|| Diagnostic::error(integer.span, message))
+    }
+
+    let NoneValue::Integer(integer) = none else {
+        return None;
+    };
     let (least, most): (i128, i128) = match number {
         NumberType::U8 => (u8::MIN.into(), u8::MAX.into()),
         NumberType::U16 => (u16::MIN.into(), u16::MAX.into()),
@@ -74,13 +86,11 @@ pub(super) fn out_of_range(none: &NoneValue, number: NumberType) -> Option<Diagn
         NumberType::I32 => (i32::MIN.into(), i32::MAX.into()),
         NumberType::U64 => (u64::MIN.into(), u64::MAX.into()),
         NumberType::I64 => (i64::MIN.into(), i64::MAX.into()),
-        NumberType::F32 | NumberType::F64 => return None,
-    };
-    let NoneValue::Integer(Integer { value, span, .. }) = none else {
-        return None;
+        NumberType::F32 => return not_exact(integer, number, f32::MANTISSA_DIGITS),
+        NumberType::F64 => return not_exact(integer, number, f64::MANTISSA_DIGITS),
     };
     let message = format!("a `{number}` is from {least} to {most}");
-    (!(least..=most).contains(value)).then(|| Diagnostic::error(*span, message))
+    (!(least..=most).contains(&integer.value)).then(|| Diagnostic::error(integer.span, message))
 }
 
 /// What the file alone says about the number of a field. The rest needs the definition of its type. `parameter` is that of the

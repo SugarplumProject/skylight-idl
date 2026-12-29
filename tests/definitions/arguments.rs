@@ -230,6 +230,28 @@ fn y9_the_parameter_of_a_struct_is_no_other_type() {
     assert_eq!(taken.problems(), paths);
 }
 
+/// Each has two of the one before, so the last one has 2^40 of them. Without a limit this takes hours.
+#[test]
+fn a_type_has_at_most_4096_structs_in_it() {
+    let mut chain = set().with(
+        "types/A0.sky",
+        "/// A.\n#[binary]\nstruct A0<T> { #[binary] a: T, #[binary] b: T }\n",
+    );
+    for number in 1..=40 {
+        let before = format!("A{}<Size<T>>", number - 1);
+        let fields = format!("#[binary] a: {before}, #[binary] b: {before}");
+        chain = chain.with(
+            &format!("types/A{number}.sky"),
+            &format!("/// A.\n#[binary]\nstruct A{number}<T> {{ {fields} }}\n"),
+        );
+    }
+    let problems = chain.problems();
+    let too_many = "types/A40.sky: this has more than 4096 structs in it";
+    assert!(problems.contains(&too_many.to_owned()), "{problems:?}");
+    let is_small = |problem: &String| problem.starts_with("types/A5.sky");
+    assert!(!problems.iter().any(is_small), "{problems:?}");
+}
+
 #[test]
 fn a_type_can_not_be_a_part_of_itself_by_its_argument() {
     let around = |name: &str, inner: &str| {
