@@ -130,7 +130,7 @@ impl<'a> Checker<'a> {
         if role == Role::Port || matches!(field.ty, Some(FieldType::SizeOf(_))) {
             return false;
         }
-        let definition = self.layouts.types.definition(items.ty);
+        let definition = self.layouts.types.definition(&items.ty);
         let of_type = definition.and_then(|definition| definition.front.attributes.tally());
         let is_plain = !matches!(items.ty, ItemType::Plain(PlainType::Str | PlainType::Bytes))
             && !definition.is_some_and(|definition| {
@@ -165,17 +165,14 @@ impl<'a> Checker<'a> {
             return;
         };
         for (value, _) in &seen.values {
-            for one in self.not_listed(items.ty, value) {
-                bad(format!(
-                    "{one} was seen, and {} does not list it",
-                    items.ty.word()
-                ));
+            for one in self.not_listed(&items.ty, value) {
+                bad(format!("{one} was seen, and {} does not list it", items.ty));
             }
         }
     }
 
     /// The values that an `enum` does not have. Several in a row are looked at one after another.
-    pub(super) fn not_listed<'v>(&self, ty: ItemType<'_>, value: &'v Value) -> Vec<&'v Value> {
+    pub(super) fn not_listed<'v>(&self, ty: &ItemType<'_>, value: &'v Value) -> Vec<&'v Value> {
         let definition = self.layouts.types.definition(ty);
         let Some(definition) = definition.filter(|each| each.kind == TypeKind::Enum) else {
             return Vec::new();

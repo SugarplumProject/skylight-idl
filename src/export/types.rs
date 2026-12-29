@@ -12,24 +12,35 @@ use crate::words::TypeKind;
 impl Exporter<'_> {
     pub(super) fn of_type(&self, name: &str, definition: &Type) -> Result<Table, Diagnostic> {
         let data = type_data(definition);
-        let mut table = some(&data, &["kind", "summary", "evidence", "apple"]);
+        let mut table = some(
+            &data,
+            &["kind", "parameter", "summary", "evidence", "apple"],
+        );
         if definition.front.attributes.hex() == Some(true) {
             put(&mut table, "hex", true);
         }
         if definition.kind == TypeKind::Struct {
             let types = &self.layouts.types;
             let ty = ItemType::Named(name);
-            let size = types.item_size(ty).map_err(at(definition.name.span))?;
-            put(&mut table, "size", size);
-            let Members::Fields(fields) = types.members(ty).map_err(at(definition.name.span))?
-            else {
-                return Ok(table);
-            };
-            let fields = fields.iter().zip(tables(&data, "field"));
+            // With a parameter, the size and the offsets depend on the argument.
+            let mut places = Vec::new();
+            if definition.parameter.is_none() {
+                let size = types.item_size(&ty).map_err(at(definition.name.span))?;
+                put(&mut table, "size", size);
+                let members = types.members(&ty).map_err(at(definition.name.span))?;
+                if let Members::Fields(fields) = members {
+                    places = fields.iter().map(|field| field.at).collect();
+                }
+            }
+            let mut places = places.into_iter();
+            let fields = definition.fields().zip(tables(&data, "field"));
             let fields = fields.map(|(field, data)| {
-                let mut entry = some(data, &["name", "type", "times"]);
-                put(&mut entry, "at", field.at);
-                entry.extend(self.texts(data, Some(field.items.ty)));
+                let mut entry = some(data, &["name", "type", "times", "plain", "none"]);
+                if let Some(at) = places.next() {
+                    put(&mut entry, "at", at);
+                }
+                let ty = field.type_name().map(ItemType::of);
+                entry.extend(self.texts(data, ty.as_ref()));
                 Json::Object(entry)
             });
             put(&mut table, "fields", fields.collect::<Vec<_>>());

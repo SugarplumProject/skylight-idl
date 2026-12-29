@@ -1,7 +1,9 @@
 //! Reading a definition from the tree, as another program does.
 
-use skylight_idl::ast::{Common, Content, FieldType, Item, Level, Senders, Wire, WireItem};
-use skylight_idl::words::{Evidence, NameSource, NumberType};
+use skylight_idl::ast::{
+    Common, Content, FieldType, Item, Level, NoneValue, Senders, Wire, WireItem,
+};
+use skylight_idl::words::{Evidence, Limit, NameSource, NumberType};
 
 use crate::support::parsed;
 
@@ -118,4 +120,31 @@ fn formats() {
     let bits = field.front.attributes.bits().expect("bits");
     assert_eq!((bits.first.value, bits.last.value), (0, 3));
     assert_eq!(board.examples().count(), 1);
+}
+
+#[test]
+fn a_type_with_an_argument() {
+    let text = "/// A.\nroutine MoveThing = 1 on session -> none { request { #[binary, none = min] a: Rect<Size<f32>> } }";
+    let Item::Routine(routine) = item(text) else {
+        panic!("a routine")
+    };
+    let field = routine.request().expect("a request").values().next();
+    let field = field.expect("a field");
+    assert!(matches!(
+        field.front.attributes.none(),
+        Some(NoneValue::Limit(Limit::Min))
+    ));
+    let ty = field.type_name().expect("a type");
+    assert_eq!(ty.to_string(), "Rect<Size<f32>>");
+    let argument = ty.argument().expect("an argument");
+    let span = argument.span;
+    assert_eq!(text.get(span.start..span.end), Some("Size<f32>"));
+    assert_eq!(argument.ty.name().expect("a name").value, "Size");
+    assert_eq!(ty.levels().count(), 3);
+
+    let Item::Type(definition) = item("/// A.\n#[binary]\nstruct Size<T> { #[binary] width: T }")
+    else {
+        panic!("a type")
+    };
+    assert_eq!(definition.parameter.expect("a parameter").value, "T");
 }

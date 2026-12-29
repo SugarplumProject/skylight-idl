@@ -8,8 +8,8 @@ use serde_json::{Map, Number, Value as Json, json};
 
 use crate::ast::{
     Answer, Attribute, CommonBlock, Condition, Element, Fact, Field, FieldType, FieldValue, Format,
-    FormatBlock, Front, Integer, Item, Layout, Lifetime, Literal, Name, Page, PortPath, Property,
-    Routine, RoutineBlock, Rule, Shape, Type, TypeMember, TypeName, Value, ValueNumber, Wire,
+    FormatBlock, Front, Integer, Item, Layout, Lifetime, Literal, Name, NoneValue, Page, PortPath,
+    Property, Routine, RoutineBlock, Rule, Shape, Type, TypeMember, Value, ValueNumber, Wire,
 };
 use crate::old_words::OldWord;
 use crate::words::{Evidence, LifetimeKey, NumberType, Word};
@@ -83,15 +83,19 @@ fn put_attributes(table: &mut Table, front: &Front) {
             | Attribute::Ignored
             | Attribute::Source(_)
             | Attribute::FoundIn(_) => continue,
+            Attribute::Plain => ("plain", true.into()),
             Attribute::InRecordings => ("recorded", true.into()),
             Attribute::Hex(value) => ("hex", (*value).into()),
             Attribute::Tally(value) => ("counted", (*value).into()),
             Attribute::Max(value) => ("max", number(value)),
+            Attribute::None(NoneValue::Integer(value)) => ("none", number(value)),
+            Attribute::None(NoneValue::Limit(limit)) => ("none", limit.word().into()),
             Attribute::Offset(value) => ("at", number(value)),
             Attribute::Bits(bits) => ("bits", json!([number(&bits.first), number(&bits.last)])),
             Attribute::OurSize => ("size_chosen", true.into()),
             Attribute::Folded => ("closed", true.into()),
             Attribute::Apple(text) => ("apple", text.value.as_str().into()),
+            Attribute::Client(text) => ("client", text.value.as_str().into()),
             Attribute::Events(text) => ("events", text.value.as_str().into()),
             Attribute::Seen(text) => ("seen", text.value.as_str().into()),
             Attribute::Note(text) => ("note", text.value.as_str().into()),
@@ -120,6 +124,7 @@ pub(crate) fn routine_data(routine: &Routine) -> Table {
     put(&mut table, "port", port);
     put_text(&mut table, "summary", &routine.front);
     put_evidence(&mut table, "summary_evidence", routine.front.evidence());
+    put_attributes(&mut table, &routine.front);
     match routine.answer.map(|answer| answer.value) {
         Some(Answer::Status) => put(&mut table, "status_only", true),
         Some(Answer::None(evidence)) => {
@@ -156,6 +161,9 @@ pub(crate) fn routine_data(routine: &Routine) -> Table {
 pub(crate) fn type_data(definition: &Type) -> Table {
     let mut table = Table::new();
     put(&mut table, "kind", definition.kind.old_word());
+    if let Some(parameter) = &definition.parameter {
+        put(&mut table, "parameter", parameter.value.as_str());
+    }
     match &definition.wire {
         None => {}
         Some(Wire::One(item)) => put(&mut table, "wire", item.word()),
@@ -328,14 +336,8 @@ fn put_type(table: &mut Table, ty: &FieldType) {
 }
 
 fn put_shape(table: &mut Table, shape: &Shape) {
-    let (Shape::One(element) | Shape::Times(element, _) | Shape::List(element)) = shape;
-    let Element { name, big_endian } = element;
-    let name = match name {
-        TypeName::Number(word) => word.word(),
-        TypeName::Plain(word) => word.word(),
-        TypeName::Named(name) => &name.value,
-    };
-    put(table, "type", name);
+    let Element { name, big_endian } = shape.element();
+    put(table, "type", name.to_string());
     if *big_endian {
         put(table, "big_endian", true);
     }

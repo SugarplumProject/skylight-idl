@@ -39,7 +39,7 @@ fn section_12_each_error_is_the_one_in_the_document() {
         "\nThe checks of **C2**",
     );
     let blocks = blocks(part);
-    assert_eq!(blocks.len(), 24);
+    assert_eq!(blocks.len(), 32);
     for pair in blocks.chunks(2) {
         let [("rust", file), ("text", error)] = pair else {
             panic!("a file and then its error: {pair:?}");
@@ -111,7 +111,7 @@ fn the_code_in_the_document_is_formatted() {
 #[test]
 fn the_examples_are_right_and_formatted() {
     let examples = examples();
-    assert_eq!(examples.len(), 22);
+    assert_eq!(examples.len(), 24);
     for (name, text) in examples {
         let file = parsed(&text);
         assert_eq!(

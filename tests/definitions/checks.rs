@@ -92,7 +92,7 @@ fn unknown_keys() {
         SET_NAME,
         "SizeOf<value>",
         "LengthOf<value>",
-        "SetName.sky: expected `,` or `}`, found `<`",
+        "SetName.sky: no type `value`: the name of a type starts with a capital letter",
     );
 }
 

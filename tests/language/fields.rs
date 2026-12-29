@@ -1,4 +1,4 @@
-//! Types of fields, and the fields of a layout (rules T1 to T4 and M3 to M5).
+//! Types of fields, and the fields of a layout (rules T1 to T7, A7, A8 and M3 to M5).
 
 use crate::support::Place::*;
 use crate::support::check;
@@ -239,6 +239,261 @@ fn fields_of_a_layout() {
             Layout,
             "#[binary] a: u32 { /// A.\n#[binary] 1, /// B.\n#[binary] 0x1 },",
             &["5:19: `0x1` is there twice"],
+        ),
+    ]);
+}
+
+#[test]
+fn t5_a_type_can_have_an_argument() {
+    let deep = |levels: usize| {
+        format!(
+            "#[binary] a: {}f32{},",
+            "A<".repeat(levels),
+            ">".repeat(levels)
+        )
+    };
+    check(&[
+        (
+            Request,
+            "#[binary] a: Pid<u32>, #[binary] b: Rect<Points<f32>>, #[binary] c: Rect<Size>, #[binary] d: Rect<Bool<u8>>,",
+            &[],
+        ),
+        (
+            Request,
+            "#[binary] a: Memory<Region<Points>>, #[binary] b: Memory<[Pid<u32>]>, #[binary] c: [Points<f32>],
+             #[binary] d: [Points<f32>; 2],",
+            &[],
+        ),
+        (Struct, "#[binary] a: Points<f32>, #[binary] b: [Pid<u32>; 2],", &[]),
+        (Layout, "#[binary] a: Be<Points<f32>> = 1, #[binary] b: [Be<Points<f32>>; 2],", &[]),
+        (Request, &deep(7), &[]),
+        (Request, &deep(8), &["4:38: more than 8 types are in each other"]),
+        (Request, "#[binary] a: Pid<>,", &["4:26: expected a type, found `>`"]),
+        (Request, "#[binary] a: Pid<u32,", &["4:29: expected `>`, found `,`"]),
+        (Request, "#[binary] a: Pid<u32, u32>,", &["4:29: expected `>`, found `,`"]),
+        (
+            Request,
+            "#[binary] a: Pid<[u32]>,",
+            &["4:26: expected a type, found `[`"],
+        ),
+        (
+            Request,
+            "#[binary] a: Pid<bytes>,",
+            &["4:26: the argument of a type is a number or a name, and no `bytes`"],
+        ),
+        (
+            Request,
+            "#[binary] a: Pid<Be<u32>>,",
+            &["4:26: `Be<…>` can't stand in another type"],
+        ),
+        (
+            Request,
+            "#[binary] a: Pid<pid>,",
+            &["4:26: no type `pid`: the name of a type starts with a capital letter"],
+        ),
+    ]);
+}
+
+#[test]
+fn t6_a_yes_or_no_has_its_number() {
+    let number = "expected `u8` or `u32`, found";
+    check(&[
+        (
+            Request,
+            "#[binary] a: Bool<u8>, #[binary] b: [Bool<u32>; 2], #[binary] c: Memory<[Bool<u8>]>,",
+            &[],
+        ),
+        (Struct, "#[binary] a: Bool<u8>,", &[]),
+        (Layout, "#[binary] a: Be<Bool<u32>> = 1,", &[]),
+        (
+            Request,
+            "#[binary] a: Bool,",
+            &["4:22: `Bool` needs a `<…>` behind it"],
+        ),
+        (
+            Request,
+            "#[binary] a: Pid<Bool>,",
+            &["4:26: `Bool` needs a `<…>` behind it"],
+        ),
+        (
+            Request,
+            "#[binary] a: Bool<u16>,",
+            &[&format!("4:27: {number} `u16`")],
+        ),
+        (
+            Request,
+            "#[binary] a: Bool<Pid>,",
+            &[&format!("4:27: {number} `Pid`")],
+        ),
+        (
+            File,
+            "/// A.\n#[binary] id Bool: u8;",
+            &["2:14: no definition can have the name `Bool`"],
+        ),
+    ]);
+}
+
+#[test]
+fn a7_plain_is_for_a_number_without_a_type() {
+    let only = "only a number without a type is `plain`";
+    check(&[
+        (
+            Request,
+            "#[binary, plain] a: u32, #[binary, plain] b: [u32; 6], #[binary, plain] c: Memory<[u32]>, #[binary, plain] d: [f32],",
+            &[],
+        ),
+        // Whether `Size` is a struct is in another file.
+        (Request, "#[binary, plain] a: Size<f32>,", &[]),
+        (Struct, "#[binary, plain] a: u32,", &[]),
+        (Layout, "#[binary, plain] a: Be<u32> = 1,", &[]),
+        (
+            Request,
+            "#[binary, plain] a: Pid,",
+            &[&format!("4:19: {only}")],
+        ),
+        (
+            Request,
+            "#[binary, plain] a: Size<Pid>,",
+            &[&format!("4:19: {only}")],
+        ),
+        (
+            Request,
+            "#[binary, plain] a: Bool<u8>,",
+            &[&format!("4:19: {only}")],
+        ),
+        (
+            Request,
+            "#[binary, plain] a: bytes,",
+            &[&format!("4:19: {only}")],
+        ),
+        (
+            Request,
+            "#[binary, plain] a: Port<MOVE_SEND>,",
+            &[&format!("4:19: {only}")],
+        ),
+        (
+            Request,
+            "#[binary, plain] a: SizeOf<b>, #[binary] b: Memory<Pid>,",
+            &[&format!("4:19: {only}")],
+        ),
+        (
+            Layout,
+            "#[binary, plain] a = 1,",
+            &[&format!("3:19: {only}")],
+        ),
+        (
+            Layout,
+            "#[binary, plain, bits(0..=1)] a,",
+            &[&format!("3:19: {only}")],
+        ),
+        (
+            Request,
+            "#[binary, unknown, plain] a: u32,",
+            &["4:28: `unknown` and `plain` exclude each other"],
+        ),
+        (
+            Request,
+            "#[binary, plain, ignored] a: u32,",
+            &["4:26: `plain` and `ignored` exclude each other"],
+        ),
+        (
+            Request,
+            "#[binary, plain = false] a: u32,",
+            &["4:27: leave `plain` out"],
+        ),
+    ]);
+}
+
+#[test]
+fn a8_none_is_a_value_of_one_number() {
+    let one = "only a field with one number has `none`";
+    check(&[
+        (
+            Request,
+            "#[binary, none = 0xffff] a: u16, #[binary, none = -1] b: i32, #[binary, none = min] c: f32, #[binary, none = max] d: u64,",
+            &[],
+        ),
+        // The number of `Pid` is in another file, and so is that of field 1.
+        (
+            Request,
+            "#[binary, none = -1] a: Pid, #[binary, none = 0] b: Points<f32>,",
+            &[],
+        ),
+        (
+            Layout,
+            "#[binary, none = 0] a: Be<u32>, #[binary, none = 300] b = 1,",
+            &[],
+        ),
+        (Struct, "#[binary, none = 0] a: Bool<u8>,", &[]),
+        (
+            Request,
+            "#[binary, none = 256] a: u8,",
+            &["4:26: a `u8` is from 0 to 255"],
+        ),
+        (
+            Request,
+            "#[binary, none = -1] a: u32,",
+            &["4:26: a `u32` is from 0 to 4294967295"],
+        ),
+        (
+            Request,
+            "#[binary, none = 256] a: Bool<u8>,",
+            &["4:26: a `u8` is from 0 to 255"],
+        ),
+        (
+            Request,
+            "#[binary, none = -1] a: CountOf<b>, #[binary] b: [Pid],",
+            &["4:26: a `u32` is from 0 to 4294967295"],
+        ),
+        (
+            Request,
+            "#[binary, none = 0] a: [u32],",
+            &[&format!("4:19: {one}")],
+        ),
+        (
+            Request,
+            "#[binary, none = 0] a: [u32; 2],",
+            &[&format!("4:19: {one}")],
+        ),
+        (
+            Request,
+            "#[binary, none = 0] a: Memory<[u32]>,",
+            &[&format!("4:19: {one}")],
+        ),
+        (
+            Request,
+            "#[binary, none = 0] a: bytes,",
+            &[&format!("4:19: {one}")],
+        ),
+        (
+            Request,
+            "#[binary, none = 0] a: Port<MOVE_SEND>,",
+            &[&format!("4:19: {one}")],
+        ),
+        (
+            Layout,
+            "#[binary, none = 0] a: [\"All\"],",
+            &[&format!("3:19: {one}")],
+        ),
+        (
+            Layout,
+            "#[binary, none = 0, bits(0..=1)] a,",
+            &[&format!("3:19: {one}")],
+        ),
+        (
+            Request,
+            "#[binary, none = 1.0] a: f32,",
+            &["4:26: expected an integer, `min` or `max`, found `1.0`"],
+        ),
+        (
+            Request,
+            "#[binary, none = least] a: f32,",
+            &["4:26: expected an integer, `min` or `max`, found `least`"],
+        ),
+        (
+            Request,
+            "#[binary, none] a: f32,",
+            &["4:23: expected `=`, found `]`"],
         ),
     ]);
 }

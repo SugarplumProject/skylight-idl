@@ -12,7 +12,16 @@ use crate::layout::{BlockField, BlockPart, Items, Misfit, Place};
 use crate::old_words::OldWord;
 
 /// What a field has from that of an event if it has only its key.
-const OF_EVENT: [&str; 6] = ["name", "type", "times", "list", "big_endian", "hex"];
+const OF_EVENT: [&str; 8] = [
+    "name",
+    "type",
+    "times",
+    "list",
+    "big_endian",
+    "plain",
+    "hex",
+    "none",
+];
 
 /// Where a vector comes from, and its evidence and all else that it can have.
 pub(super) fn vector_data(vector: &Vector) -> Table {
@@ -64,7 +73,7 @@ impl<'a> Exporter<'a> {
                 .map(|(part, field)| self.placed(part, field).map(Json::Object))
                 .map(|field| field.map_err(at(layout.title.span)))
                 .collect();
-            let mut panel = some(data, &["title", "summary"]);
+            let mut panel = some(data, &["title", "summary", "events"]);
             put(&mut panel, "fields", fields?);
             Ok(Json::Object(panel))
         });
@@ -99,7 +108,7 @@ impl<'a> Exporter<'a> {
     }
 
     /// A field of a format, at its offset, with its key in an event, or with its bits. `wire` is one of its numbers.
-    fn placed(&self, part: &BlockPart<'_>, field: BlockField<'_>) -> Result<Table, Misfit> {
+    fn placed(&self, part: &BlockPart<'a>, field: BlockField<'a>) -> Result<Table, Misfit> {
         /// The data of a field with what it has from that of an event.
         fn whole_data(field: BlockField<'_>) -> Table {
             let mut data = field_data(field.written);
@@ -126,20 +135,22 @@ impl<'a> Exporter<'a> {
             "size_of",
             "repeats",
             "big_endian",
+            "plain",
+            "none",
             "events",
             "seen",
         ];
         table.extend(some(&data, &keys));
         let items = field.ty().map(Items::of).transpose()?.flatten();
         let ty = items.map(|items| items.ty);
-        if let Some(ty) = ty.filter(|ty| !self.layouts.types.is_bytes(*ty)) {
+        if let Some(ty) = ty.as_ref().filter(|ty| !self.layouts.types.is_bytes(ty)) {
             put(
                 &mut table,
                 "wire",
                 self.layouts.types.on_wire(ty)?.to_string(),
             );
         }
-        table.extend(self.texts(&data, ty));
+        table.extend(self.texts(&data, ty.as_ref()));
         if field.written.values.is_some() {
             let values = tables(&data, "value");
             let values = values.map(|value| some(value, &["value", "meaning", "evidence"]));

@@ -4,18 +4,23 @@ use winnow::stream::Stream;
 
 use super::attributes::front;
 use super::input::{
-    Form, Parsed, Tokens, choice, eat, error, expect, expected, integer, integer_from, is_symbol,
-    is_word, name, optional_name, peek, since, text, word,
+    Form, Parsed, Tokens, choice, eat, eat_word, error, expect, expected, integer, integer_from,
+    is_symbol, is_word, name, optional_name, peek, since, text, word,
 };
 use super::lists::{comment_before, list};
 use super::places::Place;
-use crate::ast::{Element, Field, FieldType, FieldValue, Front, Name, PortKind, Shape, TypeName};
+use crate::ast::{
+    Argument, Element, Field, FieldType, FieldValue, Front, Name, PortKind, Shape, TypeName,
+};
 use crate::diagnostic::Diagnostic;
 use crate::lexer::{Symbol, TokenKind, stop};
 use crate::source::Span;
 use crate::words::{
-    AttributeWord, BlockWord, GenericType, NumberType, PlainType, Right, TypeKind, Word,
+    AttributeWord, BlockWord, GenericType, NumberType, PlainType, Right, TypeKind, Word, any_of,
 };
+
+/// How many types can stand in each other, as in `Rect<Points<f32>>`. No definition needs more.
+const DEEPEST: usize = 8;
 
 /// Where a field is.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -140,7 +145,7 @@ fn field_type(input: &mut Tokens<'_>) -> Parsed<FieldType> {
         _ => None,
     };
     let kind = match generic {
-        None | Some(GenericType::Be) => return shape(input),
+        None | Some(GenericType::Be | GenericType::Bool) => return shape(input),
         Some(kind) => kind,
     };
     input.next_token();
@@ -150,7 +155,7 @@ fn field_type(input: &mut Tokens<'_>) -> Parsed<FieldType> {
         Ok(FieldType::Port { kind, right })
     };
     let ty = match kind {
-        GenericType::Memory | GenericType::Be => memory(input)?,
+        GenericType::Memory | GenericType::Be | GenericType::Bool => memory(input)?,
         GenericType::SizeOf => FieldType::SizeOf(name(input, Form::Lower, "the name of a field")?),
         GenericType::CountOf => {
             FieldType::CountOf(name(input, Form::Lower, "the name of a field")?)
@@ -237,7 +242,7 @@ fn element(input: &mut Tokens<'_>) -> Parsed<Element> {
         open_angle(input, GenericType::Be, token.span)?;
     }
     let at = peek(input).span;
-    let name = type_name(input)?;
+    let name = type_name(input, 1)?;
     if big_endian {
         if let TypeName::Plain(word) = name {
             return error(
@@ -250,7 +255,33 @@ fn element(input: &mut Tokens<'_>) -> Parsed<Element> {
     Ok(Element { name, big_endian })
 }
 
-fn type_name(input: &mut Tokens<'_>) -> Parsed<TypeName> {
+/// A type with its argument (T5 to T7). `depth` is 1 for one that is in no other type.
+fn type_name(input: &mut Tokens<'_>, depth: usize) -> Parsed<TypeName> {
+    /// The `u8` or `u32` of a `Bool`.
+    fn bool_number(input: &mut Tokens<'_>) -> Parsed<NumberType> {
+        let numbers = [NumberType::U8, NumberType::U32];
+        for number in numbers {
+            if eat_word(input, number).is_some() {
+                return Ok(number);
+            }
+        }
+        expected(input, &any_of(numbers.map(|number| format!("`{number}`"))))
+    }
+
+    fn argument(input: &mut Tokens<'_>, depth: usize) -> Parsed<Argument> {
+        let at = peek(input).span;
+        if depth > DEEPEST {
+            return error(at, format!("more than {DEEPEST} types are in each other"));
+        }
+        let ty = type_name(input, depth)?;
+        if let TypeName::Plain(word) = ty {
+            let message = format!("the argument of a type is a number or a name, and no `{word}`");
+            return error(at, message);
+        }
+        let span = since(input, at);
+        Ok(Argument { ty, span })
+    }
+
     let (word, span) = word(input, "a type")?;
     if let Some(number) = NumberType::from_word(word) {
         return Ok(TypeName::Number(number));
@@ -258,14 +289,28 @@ fn type_name(input: &mut Tokens<'_>) -> Parsed<TypeName> {
     if let Some(plain) = PlainType::from_word(word) {
         return Ok(TypeName::Plain(plain));
     }
-    if GenericType::from_word(word).is_some() {
+    let generic = GenericType::from_word(word);
+    if generic == Some(GenericType::Bool) {
+        open_angle(input, GenericType::Bool, span)?;
+        let number = bool_number(input)?;
+        expect(input, Symbol::Greater)?;
+        return Ok(TypeName::Bool(number));
+    }
+    if generic.is_some() {
         return error(span, format!("`{word}<…>` can't stand in another type"));
     }
     if Form::Upper.fits(word) {
-        return Ok(TypeName::Named(Name {
+        let name = Name {
             value: word.to_owned(),
             span,
-        }));
+        };
+        comment_before(input, Symbol::Less)?;
+        if eat(input, Symbol::Less).is_none() {
+            return Ok(TypeName::Named(name));
+        }
+        let argument = argument(input, depth + 1)?;
+        expect(input, Symbol::Greater)?;
+        return Ok(TypeName::With(name, Box::new(argument)));
     }
     let why = if word.starts_with(|first: char| first.is_ascii_uppercase()) {
         "the name of a type has only letters and digits"
@@ -288,7 +333,9 @@ fn can_stand(ty: &FieldType, owner: Owner, at: Span) -> Parsed<()> {
             TypeName::Plain(word @ PlainType::Bytes) => {
                 (format!("`{word}`"), &[Owner::Message, Owner::Layout])
             }
-            TypeName::Number(_) | TypeName::Named(_) => return Ok(()),
+            TypeName::Number(_) | TypeName::Bool(_) | TypeName::Named(_) | TypeName::With(..) => {
+                return Ok(());
+            }
         },
         FieldType::Inline(Shape::Times(..)) => return Ok(()),
         FieldType::Inline(Shape::List(_)) => {

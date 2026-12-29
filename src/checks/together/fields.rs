@@ -5,7 +5,8 @@ use super::texts::says_always;
 use crate::ast::{Field, FieldType, Name, Routine, Shape};
 use crate::definitions::Way;
 use crate::diagnostic::Diagnostic;
-use crate::layout::{ItemType, Items, written};
+use crate::layout::{Items, written};
+use crate::source::Span;
 use crate::words::GenericType;
 
 /// Whether a text says nothing but the name of its field.
@@ -16,28 +17,38 @@ fn only_repeats(text: &str, name: &str) -> bool {
 }
 
 impl<'a> Checker<'a> {
+    /// Gives the places of the types that are wrong.
     pub(super) fn message_fields(
         &self,
         routine: &'a Routine,
         way: Way,
         found: &mut Vec<Diagnostic>,
-    ) {
+    ) -> Vec<Span> {
         let fields: Vec<_> = written(routine, way).collect();
+        let mut wrong = Vec::new();
         for field in &fields {
-            self.message_field(field, found);
+            if !self.message_field(field, found) {
+                wrong.extend(field.named_type().map(|name| name.span));
+            }
             self.counted_once(field, &fields, found);
         }
+        wrong
     }
 
-    fn message_field(&self, field: &Field, found: &mut Vec<Diagnostic>) {
+    /// Whether the type of the field is right.
+    fn message_field(&self, field: &Field, found: &mut Vec<Diagnostic>) -> bool {
         let front = &field.front;
-        let unknown_type = self.type_exists(field.named_type());
+        let wrong_type = self.type_errors(field, None);
+        let is_right = wrong_type.is_empty();
         let has_text = front.text.is_some() || front.is_unknown() || front.is_ignored();
         if !has_text && field.named_type().is_none() {
             let message = "it can do without a `///` text only if its type has a definition";
             found.push(Diagnostic::error(field.place(), message));
         }
-        found.extend(unknown_type);
+        found.extend(wrong_type);
+        if is_right {
+            self.number_errors(field, field.ty.as_ref(), found);
+        }
         if let (Some(text), Some(name)) = (&front.text, &field.name)
             && !front.is_unknown()
             && !front.is_ignored()
@@ -55,27 +66,26 @@ impl<'a> Checker<'a> {
             found.push(Diagnostic::error(text.span, message));
         }
 
-        let is_bytes = |name: Option<&Name>| {
-            name.is_some_and(|name| self.layouts.types.is_bytes(ItemType::Named(&name.value)))
-        };
+        let items = field.ty.as_ref();
+        let items = items.and_then(|ty| Items::of(ty).ok().flatten());
+        let is_bytes = items.is_some_and(|items| self.layouts.types.is_bytes(&items.ty));
         let place = field.named_type().map_or(field.place(), |name| name.span);
         let shape = match &field.ty {
             Some(FieldType::Inline(shape) | FieldType::Memory(shape)) => shape,
-            _ => return,
+            _ => return is_right,
         };
-        if matches!(shape, Shape::List(_) | Shape::Times(..)) && is_bytes(field.named_type()) {
+        if matches!(shape, Shape::List(_) | Shape::Times(..)) && is_bytes {
             let message = "a list has numbers or structs in it, and no bytes";
             found.push(Diagnostic::error(place, message));
         }
-        if let Some(ty @ FieldType::Memory(Shape::One(_))) = &field.ty {
-            let items = Items::of(ty).ok().flatten();
-            let holds_bytes = items.is_some_and(|items| self.layouts.types.is_bytes(items.ty));
-            if !holds_bytes && self.type_exists(field.named_type()).is_none() {
-                let message =
-                    "memory has `bytes`, a `blob` or a list `[…]` in it, and no single value";
-                found.push(Diagnostic::error(place, message));
-            }
+        if let Some(FieldType::Memory(Shape::One(_))) = &field.ty
+            && !is_bytes
+            && is_right
+        {
+            let message = "memory has `bytes`, a `blob` or a list `[…]` in it, and no single value";
+            found.push(Diagnostic::error(place, message));
         }
+        is_right
     }
 
     /// One field says how large each memory is, and a field that counts names something that it can count.
@@ -140,7 +150,7 @@ impl<'a> Checker<'a> {
             .as_ref()
             .and_then(|ty| Items::of(ty).ok().flatten());
         matches!(target.ty, Some(FieldType::Memory(_)))
-            || items.is_some_and(|items| self.layouts.types.is_bytes(items.ty))
+            || items.is_some_and(|items| self.layouts.types.is_bytes(&items.ty))
     }
 }
 

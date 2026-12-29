@@ -70,7 +70,7 @@ pub fn read_format<'d>(
             pieces.push(FormatPiece {
                 name: part.name,
                 data: own,
-                value: items.and_then(|items| read_items(&layouts.types, items, own)),
+                value: items.and_then(|items| read_items(&layouts.types, &items, own)),
             });
         }
         Ok(pieces)

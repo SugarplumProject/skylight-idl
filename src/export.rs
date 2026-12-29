@@ -19,7 +19,7 @@ use crate::source::{Source, Span};
 use crate::value::Value;
 
 /// The version of the export. It goes up when a program that reads it has to change.
-const EXPORT_FORMAT: u32 = 7;
+const EXPORT_FORMAT: u32 = 8;
 
 /// Why there is no export.
 #[derive(Clone, Debug, thiserror::Error)]
@@ -97,7 +97,7 @@ struct Exporter<'a> {
 
 impl Exporter<'_> {
     /// The texts of a field with their evidence. `field` is its data.
-    fn texts(&self, field: &Table, ty: Option<ItemType<'_>>) -> Table {
+    fn texts(&self, field: &Table, ty: Option<&ItemType<'_>>) -> Table {
         let mut texts = some(
             field,
             &["meaning", "unknown", "ignored", "note", "evidence"],

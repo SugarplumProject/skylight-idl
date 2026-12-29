@@ -10,7 +10,7 @@ fn fmt_writes_only_what_changes() {
     let folder = Folder::new(
         "fmt",
         &[
-            ("syntax.sky", "syntax 1;\n"),
+            ("syntax.sky", "syntax 2;\n"),
             ("MoveThing.sky", GOOD),
             ("MoveOther.sky", messy),
             ("Bad.sky", BAD),
@@ -76,9 +76,9 @@ fn json_names_each_file_by_its_path_below_the_version() {
     let folder = Folder::new(
         "json",
         &[
-            ("a/syntax.sky", "syntax 1;\n"),
+            ("a/syntax.sky", "syntax 2;\n"),
             ("a/routines/things/MoveThing.sky", GOOD),
-            ("b/syntax.sky", "syntax 1;\n"),
+            ("b/syntax.sky", "syntax 2;\n"),
             ("b/routines/things/MoveThing.sky", GOOD),
             ("b/routines/Bad.sky", BAD),
         ],
@@ -143,7 +143,7 @@ mod on_unix {
         let folder = Folder::new(
             "full",
             &[
-                ("syntax.sky", "syntax 1;\n"),
+                ("syntax.sky", "syntax 2;\n"),
                 ("A.sky", &first),
                 ("B.sky", &large),
                 ("C.sky", &last),
@@ -178,7 +178,7 @@ mod on_unix {
         let old = messy("MoveThing");
         let folder = Folder::new(
             "read_only",
-            &[("syntax.sky", "syntax 1;\n"), ("MoveThing.sky", &old)],
+            &[("syntax.sky", "syntax 2;\n"), ("MoveThing.sky", &old)],
         );
         let path = folder.0.join("MoveThing.sky");
         fs::set_permissions(&path, Permissions::from_mode(0o444)).expect("new permissions");
@@ -202,7 +202,7 @@ mod on_unix {
         let folder = Folder::new(
             "link",
             &[
-                ("syntax.sky", "syntax 1;\n"),
+                ("syntax.sky", "syntax 2;\n"),
                 ("a/MoveThing.sky", &messy("MoveThing")),
                 ("b/notes.txt", ""),
             ],

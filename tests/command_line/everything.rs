@@ -77,7 +77,7 @@ fn what_was_not_counted_is_noted() {
     let (is_fine, output, errors) = folder.run(&["export", "definitions"], "");
     assert!(is_fine && errors.is_empty());
     assert!(
-        output.starts_with("{\n \"format\": 7,\n \"build\": \"made-up\",\n"),
+        output.starts_with("{\n \"format\": 8,\n \"build\": \"made-up\",\n"),
         "{output}"
     );
     assert!(output.ends_with("\n}\n"));

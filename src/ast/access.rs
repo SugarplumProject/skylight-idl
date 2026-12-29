@@ -1,9 +1,9 @@
 //! One part of an item at a time, for those who only read it.
 
 use super::{
-    Attribute, Attributes, Bits, CommonBlock, ErrorStatus, Fact, Field, FieldType, Format,
-    FormatBlock, Front, Integer, Item, Layout, Lifetime, List, Name, Page, Routine, RoutineBlock,
-    Rule, Shape, Text, Type, TypeMember, TypeName, Value,
+    Argument, Attribute, Attributes, Bits, CommonBlock, Element, ErrorStatus, Fact, Field,
+    FieldType, Format, FormatBlock, Front, Integer, Item, Layout, Lifetime, List, Name, NoneValue,
+    Page, Routine, RoutineBlock, Rule, Shape, Text, Type, TypeMember, TypeName, Value,
 };
 use crate::source::Span;
 use crate::words::{AttributeWord, Evidence, NameSource};
@@ -31,6 +31,8 @@ parts! {
     tally(Attribute::Tally(value) => *value) -> bool;
     /// The largest value.
     max(Attribute::Max(value) => value) -> &Integer;
+    /// The value that means that there is none.
+    none(Attribute::None(value) => value) -> &NoneValue;
     /// The offset.
     offset(Attribute::Offset(value) => value) -> &Integer;
     /// The bits.
@@ -41,7 +43,9 @@ parts! {
     source(Attribute::Source(source) => *source) -> NameSource;
     /// The place of Apple's name.
     found_in(Attribute::FoundIn(text) => text) -> &Text;
-    /// Which events have the field.
+    /// The function that sends the message.
+    client(Attribute::Client(text) => text) -> &Text;
+    /// Which events have the field, or the fields.
     events(Attribute::Events(text) => text) -> &Text;
     /// Which values were seen.
     seen(Attribute::Seen(text) => text) -> &Text;
@@ -66,6 +70,12 @@ impl Front {
     #[must_use]
     pub fn is_ignored(&self) -> bool {
         self.attributes.has(AttributeWord::Ignored)
+    }
+
+    /// Whether the number is no more than a number.
+    #[must_use]
+    pub fn is_plain(&self) -> bool {
+        self.attributes.has(AttributeWord::Plain)
     }
 }
 
@@ -260,16 +270,54 @@ impl Field {
         name.or(self.front.attributes.first).unwrap_or_default()
     }
 
-    /// The type with a definition that it has, or whose list or memory it is.
+    /// The type of its items, or `None` for a port, another layout and the size or the number of something.
+    #[must_use]
+    pub fn type_name(&self) -> Option<&TypeName> {
+        match self.ty.as_ref()? {
+            FieldType::Inline(shape) | FieldType::Memory(shape) => Some(&shape.element().name),
+            _ => None,
+        }
+    }
+
+    /// The type with a definition that it has, or whose list or memory it is, without its argument. In a struct with a parameter
+    /// it can be that one.
     #[must_use]
     pub fn named_type(&self) -> Option<&Name> {
-        let (FieldType::Inline(shape) | FieldType::Memory(shape)) = self.ty.as_ref()? else {
-            return None;
-        };
-        let (Shape::One(element) | Shape::Times(element, _) | Shape::List(element)) = shape;
-        match &element.name {
-            TypeName::Named(name) => Some(name),
-            TypeName::Number(_) | TypeName::Plain(_) => None,
+        self.type_name()?.name()
+    }
+}
+
+impl Shape {
+    /// One item of it.
+    #[must_use]
+    pub const fn element(&self) -> &Element {
+        match self {
+            Self::One(element) | Self::Times(element, _) | Self::List(element) => element,
         }
+    }
+}
+
+impl TypeName {
+    /// The name of the type if it has a definition, without its argument.
+    #[must_use]
+    pub const fn name(&self) -> Option<&Name> {
+        match self {
+            Self::Named(name) | Self::With(name, _) => Some(name),
+            Self::Number(_) | Self::Bool(_) | Self::Plain(_) => None,
+        }
+    }
+
+    /// What stands in its `<…>`, other than the number of a `Bool`.
+    #[must_use]
+    pub fn argument(&self) -> Option<&Argument> {
+        match self {
+            Self::With(_, argument) => Some(argument),
+            _ => None,
+        }
+    }
+
+    /// The type, its argument, the argument of that one, and so on.
+    pub fn levels(&self) -> impl Iterator<Item = &Self> {
+        std::iter::successors(Some(self), |ty| ty.argument().map(|argument| &argument.ty))
     }
 }

@@ -1,4 +1,4 @@
-# The syntax, version 1
+# The syntax, version 2
 
 This is the specification of the language that the [definitions](https://github.com/SugarplumProject/skylight-protocol/tree/main/definitions) of WindowServer's messages are written in: their types, routines and formats. It replaced the TOML files that these had. The other files of the definitions stay TOML: the list of the recordings, the counts of what was seen in them, which a tool writes, and the vectors, which are mostly bytes. The design and its reasons are in [SugarplumProject/sugarplum#213](https://github.com/SugarplumProject/sugarplum/issues/213), and this first part is [SugarplumProject/sugarplum#221](https://github.com/SugarplumProject/sugarplum/issues/221). What each fact means is in the [README of the definitions](https://github.com/SugarplumProject/skylight-protocol/blob/main/definitions/README.md). This document only says how it is written.
 
@@ -9,7 +9,7 @@ The files in [`examples/`](examples) are whole definitions in this syntax.
 **How to read this document**
 
 - A rule that a tool has to follow has a number, such as **L4**. A test can name it. All other text explains.
-- **Checked** marks what a script found to be true for all 252 definitions: 190 routines, 47 types and 15 formats. [What was checked](#16-what-was-checked) says how.
+- **Checked** marks what a script found to be true for all 252 definitions in version 1: 190 routines, 47 types and 15 formats. [What was checked](#16-what-was-checked) says how, and [Versions](#versions) what has changed since.
 - Everything else is a proposal. [Where this differs from the issue](#14-where-this-differs-from-the-issue) and [Open questions](#15-open-questions) list what still needs a decision.
 - "The data" is what a file says, as the `json` command writes it. It has the form that the TOML files had.
 
@@ -58,7 +58,7 @@ The language has few kinds of things:
 Four habits help to guess how something is written:
 
 - A number after `=` says which one it is: the id of a routine, the key of an event's field, the value of a name.
-- A type holds what changes the bytes. The rest is in the attributes.
+- A type says what the bytes are and what is meant by them: `Seconds<f32>` is an `f32` that has seconds. The rest is in the attributes.
 - What is only true or not is an attribute without a value, such as `hex` or `folded`.
 - What is not written is not in the data. There are no hidden defaults.
 
@@ -120,7 +120,7 @@ Links such as `[CreateWindow]` and `[drawing](flow:drawing)` and code between ba
 
 **L11** `_` stands for a field or a value without a name.
 
-**L12** No word is reserved as the name of a field, so `type`, `size`, `record` and `facts` are good names. What a word means follows from its place. In the place of a type, these are part of the language: `u8`, `u16`, `u32`, `i32`, `u64`, `i64`, `f32`, `f64`, `str`, `bytes`, `Memory`, `SizeOf`, `CountOf`, `Port`, `MemoryEntry`, `Semaphore` and `Be`. No definition of a type can have one of these names, and a rule cannot be named `not`.
+**L12** No word is reserved as the name of a field, so `type`, `size`, `record` and `facts` are good names. What a word means follows from its place. In the place of a type, these are part of the language: `u8`, `u16`, `u32`, `i32`, `u64`, `i64`, `f32`, `f64`, `str`, `bytes`, `Memory`, `SizeOf`, `CountOf`, `Port`, `MemoryEntry`, `Semaphore`, `Be` and `Bool`. No definition of a type and no parameter can have one of these names, and a rule cannot be named `not`.
 
 **L13** A name with hyphens is written as a text, such as `"status-items"`, because a word has no hyphen. The id of a rule is the exception: `state_page` is `state-page` in the data and in links. The hyphen always comes back, because no id has an underscore.
 
@@ -130,7 +130,7 @@ Links such as `[CreateWindow]` and `[drawing](flow:drawing)` and code between ba
 
 **L15** The base is only for the reader. `0x28` and `40` are the same data. The formatter keeps the base.
 
-**L16** A float has digits on both sides of its point: `24.0`, `-0.5`. `24` is an integer and `24.0` is a float, and the data keeps that difference. **Checked**: the definitions have 12 floats, all in `holds`, and none has an exponent or is infinite. So version 1 has neither.
+**L16** A float has digits on both sides of its point: `24.0`, `-0.5`. `24` is an integer and `24.0` is a float, and the data keeps that difference. **Checked**: the definitions have 12 floats, all in `holds`, and none has an exponent or is infinite. So the language has neither.
 
 ## 3 Grammar
 
@@ -160,9 +160,11 @@ routine-block = ( "request" | "reply" ) list(field) | "errors" list(number) | co
 field         = front ( LOWER | "_" ) ":" field-type ;
 number        = front INTEGER ;
 
-type          = front "struct" UPPER members(field)
+type          = front "struct" UPPER [ parameter ] members(field)
               | front ( "id" | "enum" | "flags" | "quantity" ) UPPER ":" wire members(value)
-              | front "blob" UPPER ":" wire blocks(type-block) ;
+              | front "unit" UPPER blocks(common)
+              | front "blob" UPPER [ parameter ] ":" wire blocks(type-block) ;
+parameter     = "<" UPPER ">" ;
 wire          = WORD | "[" WORD [ ";" INTEGER ] "]" ;
 value         = front ( CAPS | "_" ) "=" ( INTEGER | TEXT | "1" "<<" INTEGER ) | front "others" ;
 type-block    = attributes "lifetime" properties | common ;
@@ -190,7 +192,9 @@ field-type    = "Memory" "<" shape ">"
               | shape ;
 shape         = element | "[" element [ ";" INTEGER ] "]" | "[" TEXT "]" ;
 element       = "Be" "<" type-name ">" | type-name ;
-type-name     = "u8" | "u16" | "u32" | "i32" | "u64" | "i64" | "f32" | "f64" | "str" | "bytes" | UPPER ;
+type-name     = "str" | "bytes" | number-type | named-type ;
+number-type   = "u8" | "u16" | "u32" | "i32" | "u64" | "i64" | "f32" | "f64" ;
+named-type    = "Bool" "<" ( "u8" | "u32" ) ">" | UPPER [ "<" ( number-type | named-type ) ">" ] ;
 ```
 
 **G1** Commas stand between declarations. After the last one it can be missing. A block and an item have no comma behind them.
@@ -204,7 +208,7 @@ type-name     = "u8" | "u16" | "u32" | "i32" | "u64" | "i64" | "f32" | "f64" | "
 A parser never has to go back. It needs the word it is at and at most one more:
 
 - In a type, `lifetime` or `facts` starts a block only if `{` follows. So a field can have that name.
-- `Memory`, `Port` and the others are followed by `<`.
+- `Memory`, `Port` and the others are followed by `<`. Behind the name of a type, `<` starts its argument.
 
 **Checked**: each of the 252 files has exactly one parse with this grammar.
 
@@ -228,23 +232,26 @@ A parser never has to go back. It needs the word it is at and at most one more:
 | --- | --- | --- |
 | `unknown` | Field, value | The text is `unknown`, in place of `meaning` |
 | `ignored` | Field of a message | The text is `ignored`, in place of `meaning` |
+| `plain` | Field | `plain = true`: the number is only a number, such as how many frames there are ([A7](#4-attributes)) |
 | `in_recordings` | Error | `recorded = true`: of the errors with this code, the recordings have this one |
 | `hex`, `hex = false` | Field, type | `hex = true` or `false` |
 | `tally`, `tally = false` | Field of a message, type | `counted = true` or `false` |
 | `max = 1024` | Field of a message | `max` |
+| `none = 0xffff`, `none = min`, `none = max` | Field | `none`: with this value there is none ([A8](#4-attributes)) |
 | `offset = 0x194` | Field of a layout | `at` |
 | `bits(0..=11)` | Field of a layout | `bits = [0, 11]`: the first and the last bit |
 | `our_size` | `page` | `size_chosen = true` |
 | `folded` | Layout | `closed = true` |
 | `apple = "…"` | Value, type | `apple`, or `apple.name` for a type |
 | `source = header`, `found_in = "…"` | Type | `apple.source` (`header` is `public` there, `binary` and `community` stay) and `apple.where` |
-| `events = "…"` | Field of a layout | `events` |
+| `client = "…"` | Routine | `client`: the function of SkyLight that sends the message, if it is known |
+| `events = "…"` | Field of a layout, layout | `events`: which events have the field. On a layout, it is about the fields that don't say it themselves |
 | `seen = "…"` | Field of a layout | `seen` |
 | `note = "…"` | Field of a message or a layout | `note` |
 
-A field of a message is one in `request` or `reply`. In a struct, only `unknown` and `hex` are allowed.
+A field of a message is one in `request` or `reply`. A field of a struct can only have `unknown`, `plain`, `hex` and `none`.
 
-**A4** An attribute is there at most once. `unknown` and `ignored` exclude each other. In a type, `apple`, `source` and `found_in` come together. Only `hex` and `tally` can be `= false`, and none can be `= true`. Without `hex` or `tally` the data has no such key, which is not the same as `false`: the default then comes from the type of the field.
+**A4** An attribute is there at most once. `unknown`, `ignored` and `plain` exclude each other. In a type, `apple`, `source` and `found_in` come together. Only `hex` and `tally` can be `= false`, and none can be `= true`. Without `hex` or `tally` the data has no such key, which is not the same as `false`: the default then comes from the type of the field.
 
 **A5** `unknown` and `ignored` say what the `///` text is. Without a text the data has an empty one:
 
@@ -278,6 +285,19 @@ All other blocks (`request`, `reply`, `errors`, `facts`, `rules`, `unknowns` and
 
 **Checked**: everything that needs a text or an evidence here has it in all files.
 
+**A7** `plain` says that we know what a number is, and that it is no more than a number. It is only allowed where the number has no type: `u32`, `[u32; 6]`, `Memory<[u32]>`, `Be<u32>`, or a struct with such a number in it, `Size<u32>`.
+
+**A8** `none` names the value which says that there is none, such as no owner or no limit. It is an integer that the number of the field can have, or `min` or `max` for its smallest or its largest value. For a float, the smallest value is the most negative one that is finite. Only a field with one number can have it: no list, no `[…; n]`, no struct, no bytes and no port.
+
+```rust
+/// The process that gets the keys.
+#[binary, none = 0] target: Pid<u32>,
+/// How long it takes.
+#[binary, none = max] duration: Seconds<f64>,
+/// The number of frames.
+#[binary, plain] frame_count: u32,
+```
+
 ## 5 Types of fields
 
 **T1** The type of a field says what is on the wire:
@@ -286,6 +306,8 @@ All other blocks (`request`, `reply`, `errors`, `facts`, `rules`, `unknowns` and
 | --- | --- | --- |
 | `u32`, `f64` | `type = "u32"` | A number |
 | `WindowId` | `type = "WindowId"` | A type with a definition |
+| `Pid<u32>`, `Rect<Points<f32>>` | `type = "Pid<u32>"` | A type with an argument, see **T5** |
+| `Bool<u8>` | `type = "Bool<u8>"` | A yes or no, see **T6** |
 | `str` | `type = "str"` | An inline string. `max` is its longest length with the NUL |
 | `bytes`, `Region` | `type = "bytes"` | Inline bytes. A field in front of them has their size and a `max` |
 | `[u32; 6]` | `type = "u32"`, `times = 6` | That many in a row |
@@ -315,6 +337,22 @@ All other blocks (`request`, `reply`, `errors`, `facts`, `rules`, `unknowns` and
 | `Be`, `["…"]` | | | yes |
 
 `Memory<…>` holds a number, a name, `bytes` or a list of numbers or names.
+
+**T5** A type with a definition can have one argument in `<…>`: a number, or again a type with or without an argument. It stands wherever the name of a type can, also in `Be<…>`, `Memory<…>`, `[…]` and `[…; n]`. At most 8 types are in each other. What the argument says depends on the kind of the type:
+
+| Kind | Argument | Example |
+| --- | --- | --- |
+| `unit` | Needed: a number (**Y8**) | `Points<f32>` |
+| `id`, `enum`, `flags`, `quantity` | A number of another size (**T7**) | `Pid<u32>` |
+| `struct` with a parameter | Needed: a type that has a size (**Y9**) | `Rect<Points<f32>>` |
+| `blob` with a parameter | Needed: a `unit` without its number (**Y10**) | `Memory<Region<Points>>` |
+| `struct` or `blob` without a parameter | None | `DockFrame` |
+
+A field has the bytes of the numbers that it is made of. `Rect<Points<f32>>` is four `f32`, so 16 bytes.
+
+**T6** `Bool<u8>` and `Bool<u32>` are a yes or no. They are part of the language and have no definition. The number says how much of it is read, or how much is written if the server sends it. It is needed, and there are no others.
+
+**T7** An `id`, an `enum`, `flags` or a `quantity` is not always as large as its definition says. With `id Pid: i32`, a field that has it as a `u32` is `Pid<u32>`. That needs a type that is one number, so a UUID can't have it. The number of the definition itself is an error: that is `Pid`.
 
 The offset word and the length of a `str`, the padding after a `u8` and all offsets are not written. The later layout step works them out, as today.
 
@@ -391,12 +429,13 @@ The first word is the `kind`.
 | --- | --- | --- |
 | `id`, `enum`, `quantity` | `enum OrderMode: i32 { … }` | Values |
 | `flags` | `flags WindowTags: u64 { … }` | Bits |
-| `struct` | `struct DockFrame { … }` | Fields |
-| `blob` | `blob Region: [i32];` | Only blocks |
+| `unit` | `unit Points;` | Only blocks |
+| `struct` | `struct DockFrame { … }`, `struct Size<T> { … }` | Fields |
+| `blob` | `blob Region<U>: [i32];` | Only blocks |
 
-Whole files: [`WindowTags.sky`](examples/WindowTags.sky), [`DisplayUuid.sky`](examples/DisplayUuid.sky), [`DockFrame.sky`](examples/DockFrame.sky), [`WindowId.sky`](examples/WindowId.sky), [`BackingType.sky`](examples/BackingType.sky), [`HostTime.sky`](examples/HostTime.sky).
+Whole files: [`WindowTags.sky`](examples/WindowTags.sky), [`DisplayUuid.sky`](examples/DisplayUuid.sky), [`DockFrame.sky`](examples/DockFrame.sky), [`WindowId.sky`](examples/WindowId.sky), [`BackingType.sky`](examples/BackingType.sky), [`HostTime.sky`](examples/HostTime.sky), [`Points.sky`](examples/Points.sky), [`Size.sky`](examples/Size.sky).
 
-**Y1** What follows the colon is `wire`, what is on the wire. `u32` stays `u32`, `[u8; 16]` is `u8[16]` in the data, and `[i32]` is `i32[]`. It can be another word, such as `bplist00`. A struct has none: it follows from the fields.
+**Y1** What follows the colon is `wire`, what is on the wire. `u32` stays `u32`, `[u8; 16]` is `u8[16]` in the data, and `[i32]` is `i32[]`. It can be another word, such as `bplist00`. A struct has none: it follows from the fields. A unit has none either (**Y8**).
 
 **Y2** Apple's name for the type goes in the attributes, with its source and the place where it is:
 
@@ -438,6 +477,33 @@ lifetime {
 
 A type without values and blocks ends with a semicolon: `quantity HostTime: u64;`.
 
+**Y8** A `unit` is what a number counts or measures, such as points or seconds. It has no number of its own, because the same unit is an `i32` in one message and an `f32` in another. Each use says it: `Points<f32>`. Only as the argument of a `blob` it has none (**Y10**). It can have `facts`, `rules` and `unknowns`, and no values and no `lifetime`.
+
+```rust
+/// Points on the desktop, from its top left corner.
+#[recorded]
+unit DesktopPoints;
+```
+
+**Y9** A `struct` can have one parameter in `<…>` behind its name. It looks like the name of a type, and stands in the fields in place of one, also as the argument of another struct. At least one field has it. It has no argument itself, and not the name of the struct, of another type or of one that is part of the language. Each use of the struct needs an argument: a number, a `unit` with its number, or another type with a size.
+
+```rust
+/// A place.
+#[recorded]
+struct Point<T> {
+    #[recorded] x: T,
+    #[recorded] y: T,
+}
+```
+
+**Y10** A `blob` can have one parameter too, for a `unit`. Nobody but its reader knows the numbers in a blob, so the argument is the unit alone: `Memory<Region<DesktopPoints>>`. It says how they are meant, and changes nothing on the wire. Each use needs it.
+
+```rust
+/// An area made of rectangles.
+#[recorded]
+blob Region<U>: [i32];
+```
+
 ## 8 Formats
 
 The first word is the `kind`: `message`, `record`, `encoding` or `shmem`.
@@ -448,7 +514,7 @@ Whole files: [`Event.sky`](examples/Event.sky), [`Region.sky`](examples/Region.s
 
 ### `layout`
 
-**M2** A layout is a list of fields with a title. A format has several if its bytes do not always look the same, or if one part of them holds others. Its `///` text is the `summary`. `folded` folds it.
+**M2** A layout is a list of fields with a title. A format has several if its bytes do not always look the same, or if one part of them holds others. Its `///` text is the `summary`. `folded` folds it, and `events` says which events have its fields.
 
 ```rust
 layout "The bits of a key" {
@@ -474,7 +540,7 @@ layout "Every event" {
 **M3** A field of a layout is `name: type = key { values }`. Only the name is always there:
 
 - The number after `=` is the `key` of an event's field, as the number of a field in Protocol Buffers.
-- Outside of the format that defines the keys, name and type can be left out: `#[binary] _ = 67` or `#[binary] kind = 64`. They are not in the data then. The layout ([section 10](#10-checks)) takes them from the format `Event`, together with `big_endian`, `hex` and the number of items.
+- Outside of the format that defines the keys, name and type can be left out: `#[binary] _ = 67` or `#[binary] kind = 64`. They are not in the data then. The layout ([section 10](#10-checks)) takes them from the format `Event`, together with `big_endian`, `plain`, `hex`, `none` and the number of items.
 - With `bits(…)` there is no type.
 - A field has at least one of a type, a key and `bits`, and at most one of a key, `offset` and `bits`.
 
@@ -541,7 +607,18 @@ facts {
 | `count 14` | `count = 14` |
 | `in "dock"` | `in = "dock"` |
 
-**K3** The names are those of fields. `reply.events` means the one in the reply if both have it. A value is an integer, a float or a text.
+**K3** The names are those of fields. `reply.events` means the one in the reply if both have it. A point behind the name of a struct leads to one of its fields: `size.width`, or `reply.frame.size.width` in a struct in a struct. A value is an integer, a float or a text.
+
+```rust
+facts {
+    #[recorded] "For a window of 232×321 the smallest size was 220×170." holds {
+        { size.width: 232.0, size.height: 321.0 } => {
+            min.width: 220.0,
+            min.height: 170.0,
+        } count 12,
+    },
+}
+```
 
 ### `rules`
 
@@ -579,6 +656,8 @@ Three kinds of checks, by what they need to know:
 - `SizeOf` and `CountOf` name another field of the same list.
 - `["…"]` names a layout of the same file.
 - In `bits(a..=b)`, b is not less than a.
+- The parameter of a struct is the type of a field, or in it, and has no argument.
+- `plain` is on a field whose number has no type. `none` is on a field with one number, and is a value of it. If the number depends on a type with a definition, the checks below look at it.
 
 **Checked**: no file breaks one of them.
 
@@ -603,17 +682,17 @@ Three kinds of checks, by what they need to know:
 
 **C6** Types:
 
-- Every type that is named anywhere has a definition.
-- A type has not the name of a routine in the table.
-- Only a `blob` has something else on the wire than a number or `[…; n]`.
-- A field of a struct has a fixed size. No struct is a part of itself. A field without a name has a text or `unknown`.
+- Every type that is named anywhere has a definition, and the argument that its kind needs (**T5**, **T7**, **Y8**, **Y9**, **Y10**), and no other one. A type that nothing uses is no error.
+- A type has not the name of a routine in the table, and no parameter has that of a type.
+- Only a `blob` has something else on the wire than a number or `[…; n]`. A `unit` has nothing.
+- A field of a struct has a fixed size. No struct is a part of itself, also not by an argument. A field without a name has a text or `unknown`.
 - A value has either a name or a meaning, or it is `unknown`.
 
 **C7** Routines:
 
 - `none` needs an evidence if all recordings were counted and none has the routine.
 - If a recording has a status that several errors have as their code, `in_recordings` marks one of them. More than one never has it.
-- The paths in `when` and `then` name fields of the messages, and the recording behind `in` has samples of the routine.
+- The paths in `when` and `then` name fields of the messages, or of a struct in one (**K3**), and the recording behind `in` has samples of the routine. A list or `[…; n]` of structs has no such path. Whether the condition is true is checked where the recordings are, and not here.
 - A field needs a text, `unknown` or `ignored`, unless its type has a definition. The text says more than the name does. Only an `unknown` field has no name. What is "always" so, or in "every sample", is in the counts and not in a text.
 - `Memory<…>` holds `bytes`, a `blob` or a list. A list holds numbers or structs.
 - Exactly one field has the size of each `Memory<…>`. `CountOf` is about a list, and `SizeOf` about memory or inline bytes. An inline list or an inline `blob` has the field with its size in front of it, with a `max`.
@@ -632,6 +711,7 @@ Three kinds of checks, by what they need to know:
 **C9** Counts and vectors:
 
 - They are about recordings, files, routines, formats and fields that are there.
+- A field has the values of the numbers that it is made of, so `Points<f32>` has floats and `Bool<u8>` has 0 and 1. A struct is a list with the value of each field in order, and a struct in it is a list of its own: `[[10.0, 20.0], [100.0, 50.0]]` for a `Rect<Points<f32>>`.
 - The values of a field add up to the samples that have it. An `enum` has only values that its type lists. A status is one of the routine's errors, and no more samples are refused than there are. A size is one that the message can have.
 - Values are only written down where that is allowed: for numbers unless `tally = false` is on the field or its type, and for `str`, `bytes`, a `blob` and a struct only with `tally`, because a text could name a person or a file. Never for a port or a `SizeOf`.
 - A vector is recorded and names its file, or is constructed and has an evidence. It has a reply, or says why there is none.
@@ -692,7 +772,7 @@ lifetime {
 **F8** A declaration is on one line with all its attributes in one `#[…]`, if that fits. The line ends with the comma, or with the `{` after it. If it does not fit:
 
 1. The evidence and the attributes without a text are on a line of their own.
-2. Each attribute with a text (`apple`, `events`, `seen = …`, `note`) is in a `#[…]` of its own on the next lines. `source` and `found_in` stay with `apple`.
+2. Each attribute with a text (`apple`, `client`, `events`, `seen = …`, `note`) is in a `#[…]` of its own on the next lines. `source` and `found_in` stay with `apple`.
 3. The declaration is on the line after that.
 
 ```rust
@@ -718,11 +798,11 @@ button: u32 = 3,
 **F14** A condition is on one line if it fits. If not, each property after `=>` is on a line of its own. If the line up to `=> {` is still too long, the properties before it are too.
 
 ```rust
-{ width: 232.0, height: 321.0 } => {
-    min_width: 220.0,
-    min_height: 170.0,
-    max_width: 100000.0,
-    max_height: 100000.0,
+{ size.width: 232.0, size.height: 321.0 } => {
+    min.width: 220.0,
+    min.height: 170.0,
+    max.width: 100000.0,
+    max.height: 100000.0,
 } count 12 in "paired",
 ```
 
@@ -739,14 +819,23 @@ button: u32 = 3,
 **V1** The definitions name the version of the syntax once, in the file `syntax.sky` in their top folder:
 
 ```rust
-syntax 1;
+syntax 2;
 ```
 
 **V2** A tool reads this file before all others. For a single file it takes the nearest `syntax.sky` in the folders above it. If there is none, that is an error. What comes from standard input is read as the newest version that the tool knows.
 
 **V3** The version is one number. It goes up with each change after which an older tool would refuse a file or read it in another way. A new attribute is such a change. A change of the formatting alone is not.
 
-**V4** A tool that does not know the version stops before it reads anything else, and says which one it knows.
+**V4** A tool that does not know the version stops before it reads anything else, and says which one it knows. This tool only knows version 2.
+
+**V5** What each version changed:
+
+| Version | Changes |
+| --- | --- |
+| 2 | Types have arguments (**T5**), and with them another size (**T7**). New are `Bool<…>` (**T6**), the kind `unit` (**Y8**), a parameter of a `struct` (**Y9**) and of a `blob` (**Y10**), the attributes `plain`, `none` and `client` (**A3**), `events` on a layout, and the path to a field of a struct (**K3**). `Bool` can't be the name of a type any more |
+| 1 | The first one |
+
+A file of version 1 that has no type with the name `Bool` means the same in version 2.
 
 ### Files
 
@@ -941,11 +1030,56 @@ record Thing from server {
 ```
 
 ```rust
-syntax 2;
+/// A length on the desktop.
+#[recorded]
+unit DesktopPoints: f32;
 ```
 
 ```text
-1:8: error: these definitions use version 2 of the syntax, and this tool knows version 1: use a newer skylight-idl
+3:19: error: a unit has no type behind its name: each use says its number, such as `DesktopPoints<f32>`
+```
+
+```rust
+/// Moves a thing.
+routine MoveThing = 100 on connection -> none {
+    request {
+        #[recorded] is_slow: Bool,
+    }
+}
+```
+
+```text
+4:30: error: `Bool` needs a `<…>` behind it
+```
+
+```rust
+/// Moves a thing.
+routine MoveThing = 100 on connection -> none {
+    request {
+        /// How far.
+        #[recorded, none = -1, plain] distance: u32,
+    }
+}
+```
+
+```text
+5:28: error: a `u32` is from 0 to 4294967295
+```
+
+```rust
+syntax 3;
+```
+
+```text
+1:8: error: these definitions use version 3 of the syntax, and this tool knows version 2: use a newer skylight-idl
+```
+
+```rust
+syntax 1;
+```
+
+```text
+1:8: error: these definitions use version 1 of the syntax, and this tool knows version 2: use an older skylight-idl
 ```
 
 The checks of **C2** point at these places:
@@ -957,6 +1091,10 @@ The checks of **C2** point at these places:
 | Something is there twice | The second one, and the first one as a second place | `x` is there twice |
 | The field of a `SizeOf` or `CountOf` | The name in `<…>` | no other field `shape` in this `request` |
 | The layout in `["…"]` | The text | no layout "Each band" in this file |
+| A parameter without a use | The parameter | no field has the type `T` |
+| `plain` on a number with a type | The attribute | only a number without a type is `plain` |
+| `none` on something else than one number | The attribute | only a field with one number has `none` |
+| `none` with a value that the number can't have | The value | a `u8` is from 0 to 255 |
 
 ## 13 From TOML to the new form
 
@@ -972,7 +1110,7 @@ This section is only for the time of the move. The TOML files of types, routines
 
 The two files of the kind `sequence`, `WindowBacking.toml` and `Connecting.toml`, have no form here: they say how a client uses several messages. The move leaves them out.
 
-These tables have every key that `protospec.py` allows in the others. "Not used" is a key that it allows and that no file has.
+These tables have every key that `protospec.py` allows in the others. "Not used" is a key that it allows and that no file has. "New" is a key of version 2, which no TOML file had and `protospec.py` does not know.
 
 ### Routine
 
@@ -986,6 +1124,7 @@ These tables have every key that `protospec.py` allows in the others. "Not used"
 | `status_only` | boolean | `-> status`. Never `false` |
 | `summary` | string | `///` in front of `routine` |
 | `summary_evidence` | string | `#[inferred]` in front of `routine` |
+| `client` | string | `#[client = "…"]`. New |
 | `request` | list of tables | `request { … }` |
 | `reply` | list of tables | `reply { … }` |
 | `error` | list of tables | `errors { … }` |
@@ -1013,6 +1152,8 @@ These tables have every key that `protospec.py` allows in the others. "Not used"
 | `note` | string | `#[note = "…"]`. Not used |
 | `hex` | boolean | `#[hex]` or `#[hex = false]` |
 | `counted` | boolean | `#[tally]` or `#[tally = false]` |
+| `plain` | boolean | `#[plain]`. Never `false`. New |
+| `none` | integer or string | `#[none = 0]`, or `#[none = min]` for `"min"` and `#[none = max]` for `"max"`. New |
 
 ### `[[error]]`
 
@@ -1071,7 +1212,8 @@ No format has a rule yet.
 
 | Key | Value | New form |
 | --- | --- | --- |
-| `kind` | string | The first word: `id`, `enum`, `flags`, `quantity` for `number`, `struct`, or `blob` for `bytes` |
+| `kind` | string | The first word: `id`, `enum`, `flags`, `quantity` for `number`, `struct`, `blob` for `bytes`, or `unit`, which is new |
+| `parameter` | string | `struct Size<T>` or `blob Region<U>`. New |
 | `wire` | string | `: u32`, `: [u8; 16]` for `u8[16]`, `: [i32]` for `i32[]` |
 | `summary` | string | `///` in front of the first word |
 | `evidence` | string | `#[header]` in front of the first word |
@@ -1100,8 +1242,9 @@ No format has a rule yet.
 | Key | Value | New form |
 | --- | --- | --- |
 | `name` | string | `NAME: …` |
-| `type` | string | The type |
+| `type` | string | The type, or the parameter |
 | `times` | integer | `[T; 2]`. Not used |
+| `plain`, `none` | | As in a message. New |
 | `meaning` | string | `///` |
 | `unknown` | string | `#[unknown]`, with `///` if it is not empty |
 | `hex` | boolean | `#[hex]` or `#[hex = false]`. Not used |
@@ -1156,6 +1299,7 @@ No format has a rule yet.
 | `title` | string | `layout "…"` |
 | `summary` | string | `///` |
 | `closed` | boolean | `#[folded]`. Never `false` |
+| `events` | string | `#[events = "…"]`. New |
 | `field` | list of tables | The fields in its braces |
 
 ### `[[panel.field]]`
@@ -1171,6 +1315,7 @@ No format has a rule yet.
 | `repeats` | string | `["Each band"]` |
 | `key` | integer | `= 56` |
 | `at` | integer | `#[offset = 0x194]` |
+| `plain`, `none` | | As in a message. New |
 | `bits` | list of integers | `#[bits(0..=11)]` |
 | `hex` | boolean | `#[hex]` or `#[hex = false]` |
 | `meaning` | string | `///` |
@@ -1232,11 +1377,11 @@ The first seven are decided. The others have a recommendation.
 11. **Texts that only repeat the type.** Most fields with `SizeOf` and `CountOf` have a text such as "Byte count of `shape`.". The type says that now. Recommended: remove them once the book can write that sentence itself.
 12. **`mac` in the data.** Recommended: keep it until the Python tools are gone, and then use `recorded` there too.
 13. **Exponents and infinity.** The largest `f64` and infinite bounds are values that a condition could need one day. JSON has no infinity, so that needs a decision about the output too. Recommended: add them when a fact needs them.
-14. **Layouts that depend on a value**, such as `match kind { 1 => { … }, 2 => { … } }`, belong to [SugarplumProject/sugarplum#224](https://github.com/SugarplumProject/sugarplum/issues/224). In this grammar no field starts with a word and then another word, so there is room for it. Recommended: leave it out of version 1.
+14. **Layouts that depend on a value**, such as `match kind { 1 => { … }, 2 => { … } }`, belong to [SugarplumProject/sugarplum#224](https://github.com/SugarplumProject/sugarplum/issues/224). In this grammar no field starts with a word and then another word, so there is room for it. Recommended: leave it out until then.
 
 ## 16 What was checked
 
-The tool in Rust was checked with the definitions of build `20G1443`: 190 routines, 47 types and 15 formats. The two TOML files that have no form here ([section 13](#13-from-toml-to-the-new-form)) are not among them.
+All of this was done with version 1. The tool in Rust was checked with the definitions of build `20G1443`: 190 routines, 47 types and 15 formats. The two TOML files that have no form here ([section 13](#13-from-toml-to-the-new-form)) are not among them.
 
 | Claim | How | Result |
 | --- | --- | --- |
@@ -1257,6 +1402,6 @@ Before that, a throwaway parser, formatter and converter in Python were written 
 | The book does not change | The book's renderer with the new parser in place of `read_toml`, for the entry of each routine, type and format | The same HTML |
 | One output | Each file was given other spaces, line breaks and empty lines, three times, and formatted. The same with the blocks of 121 files in another order | The same text as before |
 
-The examples in [`examples/`](examples) were written by the converter with this tool.
+The examples in [`examples/`](examples) were written by the converter with this tool. Those that use something of version 2 were changed by hand.
 
 **Not checked**: how GitHub colors the files, a full build of the book, and the generator of the Rust code. That one reads only the export, so it should see no difference.

@@ -27,14 +27,14 @@ fn c2_the_file_has_the_name_of_its_item() {
 
 #[test]
 fn v1_only_the_file_with_the_version_has_one() {
-    assert_eq!(messages("syntax.sky", "syntax 1;\n"), [""; 0]);
+    assert_eq!(messages("syntax.sky", "syntax 2;\n"), [""; 0]);
     assert_eq!(
-        messages("MoveThing.sky", "syntax 1;\n"),
+        messages("MoveThing.sky", "syntax 2;\n"),
         ["the version is in a file of its own, `syntax.sky`"]
     );
     assert_eq!(
         messages("syntax.sky", "/// A.\n#[binary]\nid ThingId: u32;\n"),
-        ["`syntax.sky` holds only the version, such as `syntax 1;`"]
+        ["`syntax.sky` holds only the version, such as `syntax 2;`"]
     );
 }
 

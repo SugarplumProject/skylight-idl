@@ -6,7 +6,7 @@ use super::Checker;
 use crate::ast::{Answer, Common, Condition, ErrorStatus, List, Path, Routine, RoutineBlock};
 use crate::definitions::{Row, Status, Way};
 use crate::diagnostic::Diagnostic;
-use crate::layout::{Message, Role};
+use crate::layout::{Message, Role, Types};
 use crate::source::Span;
 use crate::words::{AttributeWord, Keyword};
 
@@ -17,18 +17,27 @@ struct Messages<'a> {
     has_error: bool,
 }
 
-impl Messages<'_> {
-    /// Whether there is such a field. With `reply.` in front it is the one of the reply.
-    fn has(&self, path: &Path) -> bool {
-        let is_in = |message: &Option<Message<'_>>, name: &str| {
+impl<'a> Messages<'a> {
+    /// Whether there is such a field, or such a field in a struct. With `reply.` in front it is the one of the reply.
+    fn has(&self, types: &Types<'a>, path: &Path) -> bool {
+        let is_in = |message: &Option<Message<'a>>, path: &str| {
+            let mut words = path.split('.');
+            let name = words.next().unwrap_or_default();
             let mut fields = message.iter().flat_map(Message::fields);
-            fields.any(|(part, _)| part.name == name)
+            let Some((_, field)) = fields.find(|(part, _)| part.name == name) else {
+                return false;
+            };
+            // A port has nothing in it that a path could name.
+            let mut items = field.items();
+            words.all(|word| {
+                items = items.take().and_then(|items| types.field_of(&items, word));
+                items.is_some()
+            })
         };
         match path.value.split_once('.') {
-            None => is_in(&self.request, &path.value) || is_in(&self.reply, &path.value),
-            Some(("request", name)) => is_in(&self.request, name),
-            Some(("reply", name)) => is_in(&self.reply, name),
-            Some(_) => false,
+            Some(("request", rest)) => is_in(&self.request, rest),
+            Some(("reply", rest)) => is_in(&self.reply, rest),
+            _ => is_in(&self.request, &path.value) || is_in(&self.reply, &path.value),
         }
     }
 }
@@ -38,12 +47,11 @@ impl<'a> Checker<'a> {
         let mut found = Vec::new();
         self.no_reply(routine, &mut found);
         self.errors(routine, &mut found);
-        for way in Way::ALL {
-            self.message_fields(routine, way, &mut found);
-        }
+        let wrong = Way::ALL.map(|way| self.message_fields(routine, way, &mut found));
+        let wrong = wrong.concat();
         let mut lay_out = |way| {
             let message = self.layouts.message(routine, way);
-            message.map_err(|error| found.push(error))
+            message.map_err(|error| found.extend(Self::not_said_yet(error, &wrong)))
         };
         let (request, reply) = (lay_out(Way::Request), lay_out(Way::Reply));
         let messages = Messages {
@@ -104,7 +112,7 @@ impl<'a> Checker<'a> {
     }
 
     /// The conditions of a fact are about fields that are there, in recordings that have the routine.
-    fn conditions(&self, routine: &Routine, messages: &Messages<'_>, found: &mut Vec<Diagnostic>) {
+    fn conditions(&self, routine: &Routine, messages: &Messages<'a>, found: &mut Vec<Diagnostic>) {
         let samples: Vec<_> = self
             .definitions()
             .samples(&routine.name.value)
@@ -120,7 +128,7 @@ impl<'a> Checker<'a> {
             } = condition;
             for property in when.iter().chain(then) {
                 let path = &property.path;
-                if !messages.has_error && !messages.has(path) {
+                if !messages.has_error && !messages.has(&self.layouts.types, path) {
                     let message = format!("`{}` names no field", path.value);
                     found.push(Diagnostic::error(path.span, message));
                 }

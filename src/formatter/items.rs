@@ -102,7 +102,10 @@ impl Writer {
             Some(Wire::Times(item, times)) => format!(": [{}; {}]", item.word(), number(times)),
             Some(Wire::List(item)) => format!(": [{}]", item.word()),
         };
-        let head = format!("{} {}{wire}", definition.kind, definition.name.value);
+        let parameter = definition.parameter.as_ref();
+        let parameter = parameter.map_or_else(String::new, |name| format!("<{}>", name.value));
+        let name = &definition.name.value;
+        let head = format!("{} {name}{parameter}{wire}", definition.kind);
         let rank = |member: &TypeMember| match member.word() {
             Some((word, _)) => (Above::Block, 1 + rank(word)),
             None => (

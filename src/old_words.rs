@@ -48,6 +48,7 @@ impl OldWord for TypeKind {
             Self::Enum => "enum",
             Self::Flags => "flags",
             Self::Quantity => "number",
+            Self::Unit => "unit",
             Self::Struct => "struct",
             Self::Blob => "bytes",
         }

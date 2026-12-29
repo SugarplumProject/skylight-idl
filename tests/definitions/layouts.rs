@@ -186,7 +186,7 @@ fn a_type_in_words() {
         let words = |name| {
             layouts
                 .types
-                .on_wire(ItemType::Named(name))
+                .on_wire(&ItemType::Named(name))
                 .expect("words")
                 .to_string()
         };
@@ -196,7 +196,7 @@ fn a_type_in_words() {
         assert_eq!(words("Frame"), "24 bytes");
         // Every field starts at a multiple of 4.
         assert_eq!(words("Flags"), "u8[12]");
-        let error = layouts.types.on_wire(ItemType::Named("Region"));
+        let error = layouts.types.on_wire(&ItemType::Named("Region"));
         assert_eq!(
             error.expect_err("an error").to_string(),
             "`Region` is a `blob`, whose size varies"

@@ -1,5 +1,6 @@
 //! What a file that can be read may still have wrong (C2). These checks need nothing but the file, and report all they find.
 
+mod numbers;
 mod together;
 
 pub use together::check_all;
@@ -8,9 +9,10 @@ use std::collections::BTreeMap;
 
 use crate::ast::{
     Answer, Bits, Common, Content, Field, FieldType, File, Format, FormatBlock, Integer, Item,
-    List, Routine, RoutineBlock, Type, TypeMember, ValueNumber,
+    List, Name, Routine, RoutineBlock, Type, TypeMember, ValueNumber,
 };
 use crate::diagnostic::Diagnostic;
+use crate::parser::VERSION;
 use crate::source::Span;
 use crate::words::{BlockWord, FormatKind, Keyword, TypeKind, Word};
 
@@ -29,7 +31,7 @@ pub fn check(file: &File, file_name: Option<&str>) -> Vec<Diagnostic> {
         let wanted = format!("{}{EXTENSION}", name.value);
         if file_name == VERSION_FILE {
             let message = format!(
-                "`{VERSION_FILE}` holds only the version, such as `{} 1;`",
+                "`{VERSION_FILE}` holds only the version, such as `{} {VERSION};`",
                 Keyword::Syntax
             );
             return Some(Diagnostic::error(name.span, message));
@@ -132,7 +134,7 @@ fn check_routine(routine: &Routine, found: &mut Vec<Diagnostic>) {
     for block in blocks() {
         if let RoutineBlock::Request(_, fields) | RoutineBlock::Reply(_, fields) = block {
             let fields: Vec<_> = fields.values().collect();
-            check_fields(&fields, block.word().0, found);
+            check_fields(&fields, block.word().0, None, found);
         }
     }
 
@@ -165,10 +167,13 @@ fn check_type(definition: &Type, found: &mut Vec<Diagnostic>) {
     check_blocks(members().filter_map(TypeMember::word), found);
 
     let fields: Vec<_> = definition.fields().collect();
-    check_fields(&fields, definition.kind, found);
+    let parameter = definition.parameter.as_ref();
+    check_fields(&fields, definition.kind, parameter, found);
     if definition.kind == TypeKind::Struct && fields.is_empty() {
         let message = format!("a {} has fields", TypeKind::Struct);
         found.push(Diagnostic::error(definition.name.span, message));
+    } else if let (TypeKind::Struct, Some(parameter)) = (definition.kind, parameter) {
+        numbers::check_parameter(parameter, &fields, found);
     }
 
     let mut others = Unique::new(None);
@@ -217,7 +222,7 @@ fn check_format(format: &Format, found: &mut Vec<Diagnostic>) {
 
     for layout in format.layouts() {
         let fields: Vec<_> = layout.fields.values().collect();
-        check_fields(&fields, BlockWord::Layout, found);
+        check_fields(&fields, BlockWord::Layout, None, found);
         for field in fields {
             if let Some(FieldType::Layout(title)) = &field.ty
                 && !titles.first.contains_key(&title.value)
@@ -230,8 +235,13 @@ fn check_format(format: &Format, found: &mut Vec<Diagnostic>) {
     }
 }
 
-/// The fields of one list. `owner` is what the list is.
-fn check_fields(fields: &[&Field], owner: impl std::fmt::Display, found: &mut Vec<Diagnostic>) {
+/// The fields of one list. `owner` is what the list is, and `parameter` that of a struct.
+fn check_fields(
+    fields: &[&Field],
+    owner: impl std::fmt::Display,
+    parameter: Option<&Name>,
+    found: &mut Vec<Diagnostic>,
+) {
     let mut names = Unique::new(Some("use `_` for a field that has no name".to_owned()));
     let mut keys = Unique::new(None);
     for field in fields {
@@ -252,6 +262,7 @@ fn check_fields(fields: &[&Field], owner: impl std::fmt::Display, found: &mut Ve
             let message = "the last bit comes before the first one";
             found.push(Diagnostic::error(last.span, message).also(first.span, "the first one"));
         }
+        numbers::check_number(field, parameter, found);
     }
     for field in fields {
         let Some(FieldType::SizeOf(other) | FieldType::CountOf(other)) = &field.ty else {

@@ -13,7 +13,9 @@ pub struct Type {
     pub kind: TypeKind,
     /// What it is called.
     pub name: Name,
-    /// What is on the wire (Y1). Only a struct has none.
+    /// What stands in the `<…>` behind the name of a struct or a blob. Each use has an argument for it.
+    pub parameter: Option<Name>,
+    /// What is on the wire (Y1). Only a struct and a unit have none.
     pub wire: Option<Wire>,
     /// What it holds, or `None` for a `;`.
     pub members: Option<List<TypeMember>>,

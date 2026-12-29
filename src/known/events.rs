@@ -111,10 +111,10 @@ fn read_field<'d>(
         name = own_name.unwrap_or_else(|| format!("unknown_{number}"));
         let items = field.ty.as_ref().map(Items::of).transpose()?.flatten();
         let items = items.ok_or_else(|| Misfit(format!("field {number} has no type")))?;
-        let (declared, times) = if layouts.types.is_bytes(items.ty) {
+        let (declared, times) = if layouts.types.is_bytes(&items.ty) {
             (NumberType::U8, count)
         } else {
-            match layouts.types.members(items.ty)? {
+            match layouts.types.members(&items.ty)? {
                 Members::Numbers(declared, _) if items.is_list => (declared, count),
                 Members::Numbers(declared, times) => (declared, times * items.times),
                 Members::Fields(_) => {

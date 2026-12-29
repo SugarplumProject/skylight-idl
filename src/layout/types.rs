@@ -1,39 +1,81 @@
 //! What a type is on the wire, and how large.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use indexmap::IndexMap;
 
 use super::{Misfit, limited, limited_integer, padded};
-use crate::ast::{Field, FieldType, Shape, Type, TypeName, Wire, WireItem};
+use crate::ast::{Field, FieldType, Name, Shape, Type, TypeName, Wire, WireItem};
 use crate::definitions::Document;
-use crate::words::{NumberType, PlainType, TypeKind, Word};
+use crate::words::{GenericType, NumberType, PlainType, TypeKind};
 
-/// The type of one item, without its place in a file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The type of one item, without its place in a file. As a text it is how it is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ItemType<'a> {
     /// A number.
     Number(NumberType),
+    /// `Bool<…>`: a yes or no, with the number that has it.
+    Bool(NumberType),
     /// `str` or `bytes`.
     Plain(PlainType),
     /// A type with a definition.
     Named(&'a str),
+    /// A type with a definition and its argument.
+    With(&'a str, Box<Self>),
 }
 
 impl<'a> ItemType<'a> {
-    /// How it is written.
+    /// The one that is written in a file. The parameter of a struct is a name like any other.
     #[must_use]
-    pub fn word(self) -> &'a str {
+    pub fn of(ty: &'a TypeName) -> Self {
+        match ty {
+            TypeName::Number(number) => Self::Number(*number),
+            TypeName::Bool(number) => Self::Bool(*number),
+            TypeName::Plain(plain) => Self::Plain(*plain),
+            TypeName::Named(name) => Self::Named(&name.value),
+            TypeName::With(name, argument) => {
+                Self::With(&name.value, Box::new(Self::of(&argument.ty)))
+            }
+        }
+    }
+
+    /// The name of the type if it has a definition, without its argument.
+    #[must_use]
+    pub const fn name(&self) -> Option<&'a str> {
         match self {
-            Self::Number(number) => number.word(),
-            Self::Plain(plain) => plain.word(),
-            Self::Named(name) => name,
+            Self::Named(name) | Self::With(name, _) => Some(name),
+            Self::Number(_) | Self::Bool(_) | Self::Plain(_) => None,
+        }
+    }
+
+    /// The same with an argument in place of the parameter of a struct, also inside of its own argument.
+    #[must_use]
+    pub fn replace(self, parameter: &str, argument: &Self) -> Self {
+        match self {
+            Self::Named(name) if name == parameter => argument.clone(),
+            Self::With(name, inner) => {
+                Self::With(name, Box::new(inner.replace(parameter, argument)))
+            }
+            other => other,
+        }
+    }
+}
+
+impl std::fmt::Display for ItemType<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Number(number) => number.fmt(f),
+            Self::Bool(number) => write!(f, "{}<{number}>", GenericType::Bool),
+            Self::Plain(plain) => plain.fmt(f),
+            Self::Named(name) => f.write_str(name),
+            Self::With(name, argument) => write!(f, "{name}<{argument}>"),
         }
     }
 }
 
 /// What a field has: items of one type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Items<'a> {
     /// The type of each.
     pub ty: ItemType<'a>,
@@ -71,14 +113,9 @@ impl<'a> Items<'a> {
             }
             FieldType::Port { .. } | FieldType::Layout(_) => return Ok(None),
         };
-        let (Shape::One(element) | Shape::Times(element, _) | Shape::List(element)) = shape;
-        let ty = match &element.name {
-            TypeName::Number(number) => ItemType::Number(*number),
-            TypeName::Plain(plain) => ItemType::Plain(*plain),
-            TypeName::Named(name) => ItemType::Named(&name.value),
-        };
+        let element = shape.element();
         Ok(Some(Self {
-            ty,
+            ty: ItemType::of(&element.name),
             times: match shape {
                 Shape::Times(_, times) => limited_integer(times)?,
                 Shape::One(_) | Shape::List(_) => 1,
@@ -94,7 +131,7 @@ impl<'a> Items<'a> {
 pub struct StructField<'a> {
     /// The field.
     pub field: &'a Field,
-    /// What it has.
+    /// What it has. If its type is the parameter of the struct, this is the argument.
     pub items: Items<'a>,
     /// Its offset in the struct.
     pub at: u64,
@@ -138,11 +175,22 @@ struct Laid<'a> {
     only: Option<NumberType>,
 }
 
+impl Laid<'_> {
+    fn numbers(number: NumberType, times: u64) -> Result<Self, Misfit> {
+        Ok(Laid {
+            members: Members::Numbers(number, times),
+            size: limited(number_size(number).checked_mul(times))?,
+            only: Some(number),
+        })
+    }
+}
+
 /// All types with a definition.
 #[derive(Clone, Debug)]
 pub struct Types<'a> {
     all: &'a IndexMap<String, Document<Type>>,
-    laid: BTreeMap<&'a str, Result<Laid<'a>, Misfit>>,
+    /// The types by their names. `None` is one that has a size only with an argument.
+    laid: BTreeMap<&'a str, Result<Option<Laid<'a>>, Misfit>>,
 }
 
 /// How many bytes a number has.
@@ -179,97 +227,136 @@ impl<'a> Types<'a> {
         // Who asks for it before it is done is a part of it.
         let inside_itself = Misfit(format!("`{name}` is a part of itself"));
         self.laid.insert(name, Err(inside_itself));
-        for inner in document.content.fields().filter_map(Field::named_type) {
+        let types = document.content.fields().filter_map(Field::type_name);
+        for inner in types.flat_map(TypeName::levels).filter_map(TypeName::name) {
             self.lay_out(&inner.value);
         }
         let laid = self.laid_out(name, &document.content);
         self.laid.insert(name, laid);
     }
 
-    fn laid_out(&self, name: &str, definition: &'a Type) -> Result<Laid<'a>, Misfit> {
-        let (number, times) = match (&definition.wire, definition.kind) {
+    fn laid_out(&self, name: &str, definition: &'a Type) -> Result<Option<Laid<'a>>, Misfit> {
+        match (&definition.wire, definition.kind) {
             (_, TypeKind::Blob) => {
                 let message = format!("`{name}` is a `{}`, whose size varies", TypeKind::Blob);
-                return Err(Misfit(message));
+                Err(Misfit(message))
             }
-            (None, _) => {
-                let mut at = 0;
-                let mut fields = Vec::new();
-                let mut numbers = Vec::new();
-                for field in definition.fields() {
-                    let items = field.ty.as_ref().map(Items::of).transpose()?.flatten();
-                    let items = items.ok_or_else(|| Misfit(format!("`{name}` has no size")))?;
-                    fields.push(StructField { field, items, at });
-                    numbers.push(self.only_number(items.ty));
-                    let size = padded(self.size(items)?);
-                    at = limited(Some(at + size))?;
+            (_, TypeKind::Unit) => Ok(None),
+            (None, _) => match &definition.parameter {
+                None => self.fields(definition, None).map(Some),
+                Some(parameter) => {
+                    // The smallest argument finds what is wrong with every other one too.
+                    let smallest = ItemType::Number(NumberType::U8);
+                    self.fields(definition, Some((parameter, &smallest)))?;
+                    Ok(None)
                 }
-                return Ok(Laid {
-                    members: Members::Fields(fields),
-                    size: at,
-                    only: numbers
-                        .first()
-                        .copied()
-                        .flatten()
-                        .filter(|first| numbers.iter().all(|number| *number == Some(*first))),
-                });
-            }
-            (Some(Wire::One(WireItem::Number(number))), _) => (*number, 1),
+            },
+            (Some(Wire::One(WireItem::Number(number))), _) => Laid::numbers(*number, 1).map(Some),
             (Some(Wire::Times(WireItem::Number(number), times)), _) => {
-                (*number, limited_integer(times)?)
+                Laid::numbers(*number, limited_integer(times)?).map(Some)
             }
             (Some(Wire::One(item) | Wire::Times(item, _) | Wire::List(item)), _) => {
                 let message = format!(
                     "`{name}` is `{}` on the wire, and only a number or `[…; n]` has a size",
                     item.word()
                 );
-                return Err(Misfit(message));
+                Err(Misfit(message))
             }
-        };
+        }
+    }
+
+    /// A struct, with the argument in place of its parameter.
+    fn fields(
+        &self,
+        definition: &'a Type,
+        argument: Option<(&Name, &ItemType<'a>)>,
+    ) -> Result<Laid<'a>, Misfit> {
+        let name = &definition.name.value;
+        let mut at = 0;
+        let mut fields = Vec::new();
+        let mut numbers = Vec::new();
+        for field in definition.fields() {
+            let items = field.ty.as_ref().map(Items::of).transpose()?.flatten();
+            let mut items = items.ok_or_else(|| Misfit(format!("`{name}` has no size")))?;
+            if let Some((parameter, argument)) = argument {
+                items.ty = items.ty.replace(&parameter.value, argument);
+            }
+            let one = self.laid(&items.ty)?;
+            let size = limited(one.size.checked_mul(items.times))?;
+            numbers.push(one.only);
+            fields.push(StructField { field, items, at });
+            at = limited(Some(at + padded(size)))?;
+        }
+        let first = numbers.first().copied().flatten();
         Ok(Laid {
-            members: Members::Numbers(number, times),
-            size: limited(Some(number_size(number) * times))?,
-            only: Some(number),
+            members: Members::Fields(fields),
+            size: at,
+            only: first.filter(|first| numbers.iter().all(|number| *number == Some(*first))),
         })
     }
 
-    /// The definition of a type.
+    /// The definition of a type, whatever its argument is.
     #[must_use]
-    pub fn definition(&self, ty: ItemType<'_>) -> Option<&'a Type> {
-        match ty {
-            ItemType::Named(name) => Some(&self.all.get(name)?.content),
-            ItemType::Number(_) | ItemType::Plain(_) => None,
-        }
+    pub fn definition(&self, ty: &ItemType<'_>) -> Option<&'a Type> {
+        Some(&self.all.get(ty.name()?)?.content)
     }
 
     /// Whether these are bytes that a message does not explain, such as a property list.
     #[must_use]
-    pub fn is_bytes(&self, ty: ItemType<'_>) -> bool {
-        ty == ItemType::Plain(PlainType::Bytes)
+    pub fn is_bytes(&self, ty: &ItemType<'_>) -> bool {
+        *ty == ItemType::Plain(PlainType::Bytes)
             || self
                 .definition(ty)
                 .is_some_and(|definition| definition.kind == TypeKind::Blob)
     }
 
-    fn laid(&self, name: &str) -> Result<&Laid<'a>, Misfit> {
-        match self.laid.get(name) {
-            Some(Ok(laid)) => Ok(laid),
-            Some(Err(error)) => Err(error.clone()),
-            None => Err(Misfit(format!("no type `{name}`"))),
-        }
+    /// One item. A type with an argument is worked out each time.
+    fn laid(&self, ty: &ItemType<'a>) -> Result<Cow<'_, Laid<'a>>, Misfit> {
+        let name = match ty {
+            ItemType::Number(number) | ItemType::Bool(number) => {
+                return Laid::numbers(*number, 1).map(Cow::Owned);
+            }
+            ItemType::Plain(plain) => {
+                return Err(Misfit(format!("the size of `{plain}` varies")));
+            }
+            ItemType::Named(name) | ItemType::With(name, _) => *name,
+        };
+        let laid = match self.laid.get(name) {
+            Some(Ok(laid)) => laid,
+            Some(Err(error)) => return Err(error.clone()),
+            None => return Err(Misfit(format!("no type `{name}`"))),
+        };
+        let ItemType::With(_, argument) = ty else {
+            let laid = laid.as_ref().map(Cow::Borrowed);
+            return laid.ok_or_else(|| Misfit(format!("`{name}` needs a `<…>` behind it")));
+        };
+        let definition = self.definition(ty);
+        let definition = definition.ok_or_else(|| Misfit(format!("no type `{name}`")))?;
+        let laid = match (definition.kind, &definition.wire, &definition.parameter) {
+            (TypeKind::Struct, _, Some(parameter)) => {
+                self.fields(definition, Some((parameter, argument)))?
+            }
+            (TypeKind::Struct, _, None) => {
+                return Err(Misfit(format!("`{name}` has no parameter")));
+            }
+            (TypeKind::Unit, ..) | (_, Some(Wire::One(WireItem::Number(_))), _) => {
+                let ItemType::Number(number) = **argument else {
+                    return Err(Misfit(format!("the argument of `{name}` is a number")));
+                };
+                Laid::numbers(number, 1)?
+            }
+            _ => return Err(Misfit(format!("`{name}` is not one number"))),
+        };
+        Ok(Cow::Owned(laid))
     }
 
-    /// What one item is made of.
+    /// What one item is made of. With an argument, the fields of a struct have it in place of the parameter.
     ///
     /// # Errors
     ///
     /// If the type has no definition, or its size is not known.
-    pub fn members(&self, ty: ItemType<'_>) -> Result<Members<'a>, Misfit> {
-        match ty {
-            ItemType::Number(number) => Ok(Members::Numbers(number, 1)),
-            ItemType::Plain(plain) => Err(Misfit(format!("the size of `{plain}` varies"))),
-            ItemType::Named(name) => Ok(self.laid(name)?.members.clone()),
-        }
+    pub fn members(&self, ty: &ItemType<'a>) -> Result<Members<'a>, Misfit> {
+        self.laid(ty).map(|laid| laid.into_owned().members)
     }
 
     /// How many bytes one item has, without padding behind it.
@@ -277,12 +364,8 @@ impl<'a> Types<'a> {
     /// # Errors
     ///
     /// As for [`members`](Self::members).
-    pub fn item_size(&self, ty: ItemType<'_>) -> Result<u64, Misfit> {
-        match ty {
-            ItemType::Number(number) => Ok(number_size(number)),
-            ItemType::Plain(plain) => Err(Misfit(format!("the size of `{plain}` varies"))),
-            ItemType::Named(name) => Ok(self.laid(name)?.size),
-        }
+    pub fn item_size(&self, ty: &ItemType<'a>) -> Result<u64, Misfit> {
+        self.laid(ty).map(|laid| laid.size)
     }
 
     /// How many bytes all items in a row have, without padding behind them. For a list it is one item.
@@ -290,17 +373,22 @@ impl<'a> Types<'a> {
     /// # Errors
     ///
     /// As for [`members`](Self::members), or if it is too much.
-    pub fn size(&self, items: Items<'_>) -> Result<u64, Misfit> {
-        limited(self.item_size(items.ty)?.checked_mul(items.times))
+    pub fn size(&self, items: &Items<'a>) -> Result<u64, Misfit> {
+        limited(self.item_size(&items.ty)?.checked_mul(items.times))
     }
 
-    /// The one kind of number that an item is made of.
-    fn only_number(&self, ty: ItemType<'_>) -> Option<NumberType> {
-        match ty {
-            ItemType::Number(number) => Some(number),
-            ItemType::Plain(_) => None,
-            ItemType::Named(name) => self.laid(name).ok()?.only,
+    /// A field of a struct that a field is, by its name. `None` if it is no single struct, or has no such field.
+    #[must_use]
+    pub fn field_of(&self, items: &Items<'a>, name: &str) -> Option<Items<'a>> {
+        if items.is_list || items.times != 1 {
+            return None;
         }
+        let Members::Fields(fields) = self.members(&items.ty).ok()? else {
+            return None;
+        };
+        let is_named = |field: &Field| field.name.as_ref().is_some_and(|own| own.value == name);
+        let field = fields.into_iter().find(|each| is_named(each.field))?;
+        Some(field.items)
     }
 
     /// A type as numbers, for a reader.
@@ -308,17 +396,15 @@ impl<'a> Types<'a> {
     /// # Errors
     ///
     /// As for [`members`](Self::members).
-    pub fn on_wire(&self, ty: ItemType<'_>) -> Result<OnWire, Misfit> {
-        Ok(match self.members(ty)? {
-            Members::Numbers(number, 1) => OnWire::One(number),
-            Members::Numbers(number, count) => OnWire::Several(number, count),
-            Members::Fields(_) => {
-                let size = self.item_size(ty)?;
-                match self.only_number(ty) {
-                    Some(number) => OnWire::Several(number, size / number_size(number)),
-                    None => OnWire::Bytes(size),
-                }
+    pub fn on_wire(&self, ty: &ItemType<'a>) -> Result<OnWire, Misfit> {
+        let laid = self.laid(ty)?;
+        Ok(match (&laid.members, laid.only) {
+            (Members::Numbers(number, 1), _) => OnWire::One(*number),
+            (Members::Numbers(number, count), _) => OnWire::Several(*number, *count),
+            (Members::Fields(_), Some(number)) => {
+                OnWire::Several(number, laid.size / number_size(number))
             }
+            (Members::Fields(_), None) => OnWire::Bytes(laid.size),
         })
     }
 }

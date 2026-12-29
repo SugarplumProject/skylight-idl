@@ -115,7 +115,7 @@ impl<'a> Checker<'a> {
         for (part, piece) in message.parts() {
             let items = part.field.and_then(|field| field.items());
             if let (Role::Number, Some(items), Some(value)) = (part.role, items, &piece.value) {
-                for one in self.not_listed(items.ty, value) {
+                for one in self.not_listed(&items.ty, value) {
                     let message = format!("`{}` is {one}, which its type does not list", part.name);
                     found.push(message);
                 }
@@ -165,9 +165,10 @@ impl<'a> Checker<'a> {
                 continue;
             };
             let each = items
+                .as_ref()
                 .filter(|_| is_items)
-                .map_or(Ok(1), |items: Items<'_>| {
-                    self.layouts.types.item_size(items.ty)
+                .map_or(Ok(1), |items: &Items<'_>| {
+                    self.layouts.types.item_size(&items.ty)
                 });
             let Some(Value::Integer(count)) = piece.value else {
                 continue;

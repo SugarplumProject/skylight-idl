@@ -36,10 +36,14 @@ impl<'a> Checker<'a> {
         }
         let size = format.page().and_then(|page| page.size.as_ref());
         for layout in format.layouts() {
+            let mut wrong = Vec::new();
             for field in layout.fields.values() {
-                self.layout_field(field, &mut found);
+                if !self.layout_field(field, &mut found) {
+                    wrong.extend(field.named_type().map(|name| name.span));
+                }
             }
-            found.extend(self.layouts.block(layout, size).err());
+            let error = self.layouts.block(layout, size).err();
+            found.extend(error.and_then(|error| Self::not_said_yet(error, &wrong)));
         }
         if format.name.value == EVENT {
             keys_once(format, &mut found);
@@ -72,10 +76,17 @@ impl<'a> Checker<'a> {
         })
     }
 
-    fn layout_field(&self, written: &'a Field, found: &mut Vec<Diagnostic>) {
+    /// Whether the type of the field is right.
+    fn layout_field(&self, written: &'a Field, found: &mut Vec<Diagnostic>) -> bool {
         let front = &written.front;
         let field = self.layouts.block_field(written);
-        found.extend(self.type_exists(written.named_type()));
+        let wrong_type = self.type_errors(written, None);
+        let is_right = wrong_type.is_empty();
+        found.extend(wrong_type);
+        // A key that no event has is an error of the layout.
+        if is_right && field.ty().is_some() {
+            self.number_errors(written, field.ty(), found);
+        }
         let has_type = [Some(written), field.event]
             .into_iter()
             .flatten()
@@ -96,6 +107,7 @@ impl<'a> Checker<'a> {
             let message = "the values that were seen go in `seen`";
             found.push(Diagnostic::error(text.span, message));
         }
+        is_right
     }
 
     /// Reads each example to its last byte.

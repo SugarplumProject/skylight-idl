@@ -1,7 +1,8 @@
 //! Fields of messages, structs and layouts, and their types.
 
 use super::{Front, Integer, List, Name, Text};
-use crate::words::{NumberType, PlainType, Right};
+use crate::source::Span;
+use crate::words::{GenericType, NumberType, PlainType, Right, Word};
 
 /// A field of a message, a struct or a layout.
 #[derive(Clone, Debug)]
@@ -80,13 +81,38 @@ pub struct Element {
     pub big_endian: bool,
 }
 
-/// The type of one item.
+/// The type of one item. As a text it is how it is written.
 #[derive(Clone, Debug)]
 pub enum TypeName {
     /// A number.
     Number(NumberType),
+    /// `Bool<…>`: a yes or no. The `u8` or `u32` is how much of it is read, or written if the server sends it.
+    Bool(NumberType),
     /// `str` or `bytes`.
     Plain(PlainType),
-    /// A type with a definition.
+    /// A type with a definition, or the parameter of the struct that the field is in.
     Named(Name),
+    /// `Name<…>`: a type with a definition and its argument.
+    With(Name, Box<Argument>),
+}
+
+/// What stands in the `<…>` behind the name of a type.
+#[derive(Clone, Debug)]
+pub struct Argument {
+    /// The type, which is never `str` or `bytes`.
+    pub ty: TypeName,
+    /// Where it is.
+    pub span: Span,
+}
+
+impl std::fmt::Display for TypeName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Number(number) => f.write_str(number.word()),
+            Self::Bool(number) => write!(f, "{}<{number}>", GenericType::Bool),
+            Self::Plain(plain) => f.write_str(plain.word()),
+            Self::Named(name) => f.write_str(&name.value),
+            Self::With(name, argument) => write!(f, "{}<{}>", name.value, argument.ty),
+        }
+    }
 }

@@ -25,7 +25,7 @@ use crate::words::{FormatKind, Keyword, TypeKind, Word, any_of};
 use input::{Parsed, Tokens, article, eat_word, error, expect, integer, is_end, peek, unexpected};
 
 /// The version of the syntax that this crate knows (V3).
-pub const VERSION: i128 = 1;
+pub const VERSION: i128 = 2;
 
 /// Reads a whole file. It stops at the first error (E4).
 ///
@@ -95,16 +95,21 @@ fn content(input: &mut Tokens<'_>) -> Parsed<Content> {
     Ok(Content::Item(Box::new(item)))
 }
 
-/// `1;` (V1, V4).
+/// `2;` (V1, V4).
 fn version(input: &mut Tokens<'_>) -> Parsed<Integer> {
     let version = integer(input, "the number of the version")?;
     if version.value != VERSION {
         let found = &version.spelling;
-        let message = if version.value > VERSION {
+        let another = |age: &str| {
             format!(
-                "these definitions use version {found} of the syntax, and this tool knows version {VERSION}: use a newer \
+                "these definitions use version {found} of the syntax, and this tool knows version {VERSION}: use {age} \
                  skylight-idl"
             )
+        };
+        let message = if version.value > VERSION {
+            another("a newer")
+        } else if version.value > 0 {
+            another("an older")
         } else {
             format!("the syntax has no version {found}: this tool knows version {VERSION}")
         };

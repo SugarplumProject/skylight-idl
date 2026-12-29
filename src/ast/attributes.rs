@@ -2,7 +2,7 @@
 
 use super::{Integer, Text};
 use crate::source::Span;
-use crate::words::{AttributeWord, Evidence, NameSource};
+use crate::words::{AttributeWord, Evidence, Limit, NameSource};
 
 /// Something with its place.
 #[derive(Clone, Copy, Debug)]
@@ -22,6 +22,15 @@ pub struct Bits {
     pub last: Integer,
 }
 
+/// The value of a number that means that there is none.
+#[derive(Clone, Debug)]
+pub enum NoneValue {
+    /// This one.
+    Integer(Integer),
+    /// The smallest or the largest one that the number can have. For a float it is a finite one.
+    Limit(Limit),
+}
+
 /// An attribute other than the evidence (A3).
 #[derive(Clone, Debug)]
 pub enum Attribute {
@@ -29,6 +38,8 @@ pub enum Attribute {
     Unknown,
     /// The text says what nobody reads.
     Ignored,
+    /// The number is no more than a number, so it has no type.
+    Plain,
     /// The recordings have this error.
     InRecordings,
     /// Whether the number is shown in hexadecimal.
@@ -37,6 +48,8 @@ pub enum Attribute {
     Tally(bool),
     /// The largest value.
     Max(Integer),
+    /// The value that means that there is none.
+    None(NoneValue),
     /// The offset of a layout's field.
     Offset(Integer),
     /// The bits of a layout's field.
@@ -51,7 +64,9 @@ pub enum Attribute {
     Source(NameSource),
     /// The place of Apple's name.
     FoundIn(Text),
-    /// Which events have the field.
+    /// The function of SkyLight that sends the message.
+    Client(Text),
+    /// Which events have the field, or those fields of a layout that don't say it themselves.
     Events(Text),
     /// Which values were seen.
     Seen(Text),
@@ -66,10 +81,12 @@ impl Attribute {
         match self {
             Self::Unknown => AttributeWord::Unknown,
             Self::Ignored => AttributeWord::Ignored,
+            Self::Plain => AttributeWord::Plain,
             Self::InRecordings => AttributeWord::InRecordings,
             Self::Hex(_) => AttributeWord::Hex,
             Self::Tally(_) => AttributeWord::Tally,
             Self::Max(_) => AttributeWord::Max,
+            Self::None(_) => AttributeWord::None,
             Self::Offset(_) => AttributeWord::Offset,
             Self::Bits(_) => AttributeWord::Bits,
             Self::OurSize => AttributeWord::OurSize,
@@ -77,6 +94,7 @@ impl Attribute {
             Self::Apple(_) => AttributeWord::Apple,
             Self::Source(_) => AttributeWord::Source,
             Self::FoundIn(_) => AttributeWord::FoundIn,
+            Self::Client(_) => AttributeWord::Client,
             Self::Events(_) => AttributeWord::Events,
             Self::Seen(_) => AttributeWord::Seen,
             Self::Note(_) => AttributeWord::Note,

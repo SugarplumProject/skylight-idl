@@ -26,7 +26,33 @@ fn f1_spaces_and_lines() {
         formatted(text),
         "/// A.\n#[binary]\nid ThingId: [u8; 16] {\n    #[binary] A = \"1\",\n}\n"
     );
-    assert_eq!(formatted("syntax\n1\n;"), "syntax 1;\n");
+    assert_eq!(formatted("syntax\n2\n;"), "syntax 2;\n");
+}
+
+#[test]
+fn f1_types_with_an_argument() {
+    check(&[
+        (
+            Request,
+            "#[binary] a : Rect < Points\n< f32 > > , #[binary] b: Memory<[ Pid <u32>]>, #[binary] c: [Bool < u8 >;2],",
+            "#[binary] a: Rect<Points<f32>>,\n#[binary] b: Memory<[Pid<u32>]>,\n#[binary] c: [Bool<u8>; 2],",
+        ),
+        (
+            File,
+            "/// A.\n#[binary] struct Point < T > { #[binary] x : T }",
+            "/// A.\n#[binary]\nstruct Point<T> {\n    #[binary] x: T,\n}",
+        ),
+        (
+            File,
+            "/// A.\n#[binary] blob Region < U > : [ i32 ] ;",
+            "/// A.\n#[binary]\nblob Region<U>: [i32];",
+        ),
+        (
+            File,
+            "/// A.\n#[binary] unit Points ;",
+            "/// A.\n#[binary]\nunit Points;",
+        ),
+    ]);
 }
 
 #[test]
@@ -229,6 +255,11 @@ fn f8_attributes_that_do_not_fit() {
             &format!("#[binary, unknown, seen = \"0\", note = \"{note}\"] a: u32,"),
             &format!("#[binary, unknown]\n#[seen = \"0\"]\n#[note = \"{note}\"]\na: u32,"),
         ),
+        (
+            Request,
+            "#[binary, note = \"0\", none = 0xFFFF, max = 3, plain] a: u32,",
+            "#[binary, plain, max = 3, none = 0xffff, note = \"0\"] a: u32,",
+        ),
         // The brace counts too.
         (
             Layout,
@@ -267,6 +298,16 @@ fn f9_attributes_of_items_and_blocks_are_above() {
             File,
             "/// A.\n#[inferred] routine MoveThing = 0xAB on service, session -> #[binary] none;",
             "/// A.\n#[inferred]\nroutine MoveThing = 0xab on service, session -> #[binary] none;",
+        ),
+        (
+            File,
+            "/// A.\n#[inferred] #[client = \"SLSMoveThing\"] routine MoveThing = 1 on session -> none;",
+            "/// A.\n#[inferred]\n#[client = \"SLSMoveThing\"]\nroutine MoveThing = 1 on session -> none;",
+        ),
+        (
+            Record,
+            "#[events = \"keys\", folded] layout \"A\" { #[binary] a: u32 }",
+            "#[folded]\n#[events = \"keys\"]\nlayout \"A\" {\n    #[binary] a: u32,\n}",
         ),
         (
             Record,

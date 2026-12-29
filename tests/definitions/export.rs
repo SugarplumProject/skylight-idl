@@ -15,7 +15,7 @@ fn the_export_has_layouts_and_texts() {
     let export = Set::new().export();
     assert_eq!(
         (&export["format"], &export["build"]),
-        (&json!(7), &json!("made-up"))
+        (&json!(8), &json!("made-up"))
     );
     let routine = &export["routines"]["GetThing"];
     assert_eq!(routine["summary"], "Gets a thing.");
@@ -329,4 +329,75 @@ fn what_was_seen_is_put_together_from_all_recordings() {
 fn the_build_is_the_name_of_the_table() {
     let (_, table) = Set::new().with(TABLE, &Set::new().text(TABLE)).loaded();
     assert_eq!(table.build, "made-up");
+}
+
+#[test]
+fn the_export_has_types_with_an_argument() {
+    let point = "types/Point.sky";
+    let event = "formats/Event.sky";
+    let set = Set::new()
+        .with(
+            "types/Points.sky",
+            "/// A length.\n#[binary]\nunit Points;\n",
+        )
+        .replace(point, "struct Point {", "struct Point<T> {")
+        .replace(point, "x: i32", "x: T")
+        .replace(point, "y: i32", "y: T")
+        .replace(
+            "routines/things/GetPoints.sky",
+            "[Point]",
+            "[Point<Points<i32>>]",
+        )
+        .replace(
+            "routines/things/GetPoints.sky",
+            "from: Point",
+            "from: Point<Points<f32>>",
+        )
+        .replace(
+            "routines/things/GetThing.sky",
+            "/// Gets a thing.\n",
+            "/// Gets a thing.\n#[client = \"SLSGetThing\"]\n",
+        )
+        .replace(
+            "routines/things/GetThing.sky",
+            "#[recorded] thing",
+            "#[recorded, none = max] thing",
+        )
+        .replace(event, "#[folded]", "#[folded, events = \"all\"]")
+        .replace(
+            event,
+            "#[recorded] type: EventType",
+            "#[recorded, none = 8] type: EventType",
+        );
+    assert_eq!(set.problems(), [""; 0]);
+    let export = set.export();
+    // It has no size and no offsets, because they depend on the argument.
+    let point = json!({
+        "kind": "struct", "parameter": "T", "summary": "A point.", "evidence": "mac",
+        "fields": [
+            {"name": "x", "type": "T", "evidence": "mac"},
+            {"name": "y", "type": "T", "evidence": "mac"},
+        ],
+        "facts": [], "rules": [], "unknowns": [],
+    });
+    assert_eq!(export["types"]["Point"], point);
+    let points = json!({
+        "kind": "unit", "summary": "A length.", "evidence": "binary", "values": [], "facts": [], "rules": [], "unknowns": [],
+    });
+    assert_eq!(export["types"]["Points"], points);
+    let from = &export["routines"]["GetPoints"]["request"]["fields"][0];
+    assert_eq!(
+        json!([from["type"], from["wire"]]),
+        json!(["Point<Points<f32>>", "f32[2]"])
+    );
+    let routine = &export["routines"]["GetThing"];
+    assert_eq!(routine["client"], "SLSGetThing");
+    assert_eq!(routine["request"]["fields"][0]["none"], "max");
+    assert_eq!(export["formats"]["Event"]["panels"][3]["events"], "all");
+    // A field with only a key has it from the event's field.
+    let moved = &export["formats"]["ThingEvents"]["panels"][0]["fields"][0];
+    assert_eq!(
+        json!([moved["type"], moved["none"]]),
+        json!(["EventType", 8])
+    );
 }

@@ -1,4 +1,4 @@
-//! Types, their values and their blocks (rules Y1 to Y7).
+//! Types, their values and their blocks (rules Y1 to Y10).
 
 use crate::support::Place::*;
 use crate::support::check;
@@ -185,6 +185,119 @@ fn types() {
             Enum,
             "/// A.\n#[binary] lifetime { made_by: \"A.\" }",
             &["4:5: a lifetime has no `///` text"],
+        ),
+    ]);
+}
+
+#[test]
+fn y8_a_unit_has_no_number() {
+    check(&[
+        (File, "/// A.\n#[binary] unit Points;", &[]),
+        (
+            File,
+            "/// A.\n#[binary] unit Points { facts { #[binary] \"A.\" } }",
+            &[],
+        ),
+        (
+            File,
+            "/// A.\n#[binary] unit Points: f32;",
+            &[
+                "2:22: a unit has no type behind its name: each use says its number, such as `Points<f32>`",
+            ],
+        ),
+        (
+            File,
+            "/// A.\n#[binary] unit Points { #[binary] ON = 1 }",
+            &["2:35: expected `facts`, `rules` or `unknowns`, found `ON`"],
+        ),
+        (
+            File,
+            "/// A.\n#[binary] unit Points { #[binary] lifetime { made_by: \"A.\" } }",
+            &["2:35: a `unit` has no `lifetime`"],
+        ),
+        (
+            File,
+            "/// A.\n#[binary] unit Points<T>;",
+            &["2:22: a `unit` has no parameter: only a `struct` and a `blob` can have one"],
+        ),
+    ]);
+}
+
+#[test]
+fn y9_the_parameter_of_a_struct() {
+    let of = |parameter: &str, fields: &str| {
+        format!("/// A.\n#[binary] struct Point<{parameter}> {{ {fields} }}")
+    };
+    check(&[
+        (File, &of("T", "#[binary] x: T, #[binary] y: [T; 2]"), &[]),
+        (
+            File,
+            &of("Number", "#[binary] x: Size<Number>, #[binary] y: Pid"),
+            &[],
+        ),
+        (
+            File,
+            &of("T", "#[binary] x: Pid"),
+            &["2:24: no field has the type `T`"],
+        ),
+        (
+            File,
+            &of("T", "#[binary] x: T<Pid>"),
+            &["2:42: `T` is the parameter, and has no argument"],
+        ),
+        (
+            File,
+            &of("T", "#[binary, none = 0] x: T"),
+            &["2:39: only a field with one number has `none`"],
+        ),
+        (
+            File,
+            &of("T", "#[binary, plain] x: T"),
+            &["2:39: only a number without a type is `plain`"],
+        ),
+        (
+            File,
+            &of("Point", "#[binary] x: Point"),
+            &["2:24: the parameter has the name of its type"],
+        ),
+        (
+            File,
+            &of("Bool", "#[binary] x: Pid"),
+            &["2:24: no parameter can have the name `Bool`"],
+        ),
+        (
+            File,
+            &of("t", "#[binary] x: Pid"),
+            &[
+                "2:24: `t` can't be the name of a parameter: it starts with a capital letter, and has only letters and digits",
+            ],
+        ),
+        (
+            File,
+            &of("", "#[binary] x: Pid"),
+            &["2:24: expected the name of a parameter, found `>`"],
+        ),
+        (
+            File,
+            &of("A, B", "#[binary] x: A"),
+            &["2:25: expected `>`, found `,`"],
+        ),
+        (
+            File,
+            "/// A.\n#[binary] id Pid<T>: i32;",
+            &["2:17: an `id` has no parameter: only a `struct` and a `blob` can have one"],
+        ),
+    ]);
+}
+
+#[test]
+fn y10_the_parameter_of_a_blob() {
+    check(&[
+        (File, "/// A.\n#[binary] blob Region<U>: [i32];", &[]),
+        (
+            File,
+            "/// A.\n#[binary] blob Region<U>;",
+            &["2:25: expected `:`, found `;`"],
         ),
     ]);
 }

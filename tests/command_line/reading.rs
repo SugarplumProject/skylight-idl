@@ -9,7 +9,7 @@ fn check_reads_folders_and_files() {
     let folder = Folder::new(
         "check",
         &[
-            ("definitions/syntax.sky", "syntax 1;\n"),
+            ("definitions/syntax.sky", "syntax 2;\n"),
             ("definitions/routines/b/MoveThing.sky", GOOD),
             ("definitions/routines/a/MoveOther.sky", BAD),
             ("definitions/routines/a/Wrong.sky", GOOD),
@@ -44,7 +44,7 @@ fn check_reads_folders_and_files() {
 fn what_can_not_be_read() {
     let folder = Folder::new(
         "unreadable",
-        &[("syntax.sky", "syntax 1;"), ("empty/notes.txt", "")],
+        &[("syntax.sky", "syntax 2;"), ("empty/notes.txt", "")],
     );
     fs::write(folder.0.join("Thing.sky"), b"/// \xc3\xa9 \xff.\n").expect("a new file");
     let (is_fine, _, errors) = folder.run(&["check", "gone", "empty", "Thing.sky"], "");
@@ -71,9 +71,9 @@ fn v2_the_nearest_version_counts() {
     let folder = Folder::new(
         "version",
         &[
-            ("syntax.sky", "syntax 1;\n"),
+            ("syntax.sky", "syntax 2;\n"),
             ("one/MoveThing.sky", GOOD),
-            ("two/syntax.sky", "syntax 2;\n"),
+            ("two/syntax.sky", "syntax 3;\n"),
             ("two/routines/MoveThing.sky", GOOD),
             ("two/routines/MoveOther.sky", BAD),
         ],
@@ -86,7 +86,7 @@ fn v2_the_nearest_version_counts() {
         let errors = short(&errors);
         assert_eq!(errors.len(), 2, "{errors:?}");
         assert!(
-            errors[0].starts_with("error: these definitions use version 2"),
+            errors[0].starts_with("error: these definitions use version 3"),
             "{errors:?}"
         );
         assert!(errors[1].ends_with("two/syntax.sky:1:8"), "{errors:?}");
@@ -105,7 +105,7 @@ fn v2_a_folder_without_a_version() {
     assert_eq!(
         errors.trim_end(),
         "error: no `syntax.sky` in this folder or above it\n--> .\n |\nhelp: the top folder of the definitions has this \
-         file, with `syntax 1;` in it"
+         file, with `syntax 2;` in it"
     );
 }
 
@@ -124,7 +124,7 @@ fn the_files_of_a_folder_are_read_in_the_order_of_their_names() {
     let files: Vec<_> = paths.iter().map(|path| (path.as_str(), BAD)).collect();
     let folder = Folder::new(
         "order",
-        &[&files[..], &[("syntax.sky", "syntax 1;")]].concat(),
+        &[&files[..], &[("syntax.sky", "syntax 2;")]].concat(),
     );
     let (_, _, errors) = folder.run(&["check", "a", "b"], "");
     let found: Vec<_> = short(&errors)
@@ -148,7 +148,7 @@ mod on_unix {
         let folder = Folder::new(
             "links",
             &[
-                ("syntax.sky", "syntax 1;"),
+                ("syntax.sky", "syntax 2;"),
                 ("a/MoveThing.sky", GOOD),
                 ("b/notes.txt", ""),
             ],
@@ -182,7 +182,7 @@ mod on_unix {
     fn a_pipe_in_a_folder_is_left_out() {
         let folder = Folder::new(
             "pipe",
-            &[("syntax.sky", "syntax 1;"), ("a/MoveThing.sky", GOOD)],
+            &[("syntax.sky", "syntax 2;"), ("a/MoveThing.sky", GOOD)],
         );
         let pipe = folder.0.join("a/P.sky");
         let made = Command::new("mkfifo").arg(&pipe).status();
@@ -198,7 +198,7 @@ mod on_unix {
         let folder = Folder::new(
             "closed",
             &[
-                ("syntax.sky", "syntax 1;"),
+                ("syntax.sky", "syntax 2;"),
                 ("a/closed/MoveThing.sky", GOOD),
                 ("a/open/MoveOther.sky", BAD),
             ],
@@ -230,7 +230,7 @@ mod on_unix {
         use std::ffi::OsStr;
         use std::os::unix::ffi::OsStrExt;
 
-        let files = [("syntax.sky", "syntax 1;"), ("a/notes.txt", "")];
+        let files = [("syntax.sky", "syntax 2;"), ("a/notes.txt", "")];
         let folder = Folder::new("name", &files);
         let path = folder.0.join("a").join(OsStr::from_bytes(b"Move\xff.sky"));
         fs::write(path, GOOD).expect("a new file");

@@ -227,13 +227,13 @@ impl<'a> Layouts<'a> {
             let length = builder.text_numbers(field, name, all)?;
             return builder.varying(field, Role::Text, Count { part: length, max }, 1);
         }
-        let (role, each, word) = if self.types.is_bytes(items.ty) {
+        let (role, each, word) = if self.types.is_bytes(&items.ty) {
             (Role::Bytes, 1, GenericType::SizeOf)
         } else if items.is_list {
-            let each = self.types.item_size(items.ty)?;
+            let each = self.types.item_size(&items.ty)?;
             (Role::List, each, GenericType::CountOf)
         } else {
-            let size = self.types.size(items)?;
+            let size = self.types.size(&items)?;
             let count = match &field.ty {
                 Some(FieldType::SizeOf(of)) => Some((GenericType::SizeOf, of)),
                 Some(FieldType::CountOf(of)) => Some((GenericType::CountOf, of)),

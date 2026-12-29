@@ -97,7 +97,7 @@ error: a message field has no `offset`
 5 |         #[binary, offset = 4] x: f32,
   |                   ^^^^^^^^^^
   |
-help: a message field can have `unknown`, `ignored`, `hex`, `tally`, `max` or `note`
+help: a message field can have `unknown`, `ignored`, `plain`, `hex`, `tally`, `max`, `none` or `note`
 "
     );
 }
@@ -176,14 +176,14 @@ error: say what comes back in one way: a `reply` block, `-> status` or `-> none`
 
 #[test]
 fn an_error_without_a_place() {
-    let help = Some("write `syntax 1;` in it");
+    let help = Some("write `syntax 2;` in it");
     assert_eq!(
         render_without_place("no `syntax.sky` here", Some("things"), help, Color::Off),
         "\
 error: no `syntax.sky` here
 --> things
  |
-help: write `syntax 1;` in it
+help: write `syntax 2;` in it
 "
     );
 }

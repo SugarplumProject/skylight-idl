@@ -24,27 +24,27 @@ fn a_file_has_one_item() {
         ),
         (
             File,
-            "syntax 1;\nsyntax 1;",
+            "syntax 2;\nsyntax 2;",
             &["2:1: expected the end of the file, found `syntax`"],
         ),
         (
             File,
-            "/// Text.\nsyntax 1;",
+            "/// Text.\nsyntax 2;",
             &["1:1: the version has no `///` text"],
         ),
         (
             File,
-            "#[binary] syntax 1;",
+            "#[binary] syntax 2;",
             &["1:1: the version has no attributes"],
         ),
         (
             File,
             "syntax 0;",
-            &["1:8: the syntax has no version 0: this tool knows version 1"],
+            &["1:8: the syntax has no version 0: this tool knows version 2"],
         ),
         (
             File,
-            "syntax 1",
+            "syntax 2",
             &["1:9: expected `;`, found the end of the file"],
         ),
         (
@@ -268,5 +268,26 @@ fn commas_and_ends() {
             &[r#"4:19: this text has no closing `"`"#],
         ),
         (Request, "#[binary] a: u32, @", &["4:27: unexpected `@`"]),
+    ]);
+}
+
+#[test]
+fn a3_the_function_that_sends_it() {
+    let with = |attribute: &str| {
+        format!("/// A.\n#[{attribute}] routine MoveThing = 1 on session -> none;")
+    };
+    check(&[
+        (File, &with("client = \"SLSMoveThing\""), &[]),
+        (File, &with("binary, client = \"SLSMoveThing\""), &[]),
+        (
+            File,
+            &with("client = SLSMoveThing"),
+            &["2:12: expected a text for `client` in quotation marks, found `SLSMoveThing`"],
+        ),
+        (
+            Request,
+            "#[binary, client = \"SLSMoveThing\"] a: u32,",
+            &["4:19: a message field has no `client`"],
+        ),
     ]);
 }

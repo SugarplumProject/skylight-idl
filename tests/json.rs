@@ -295,3 +295,57 @@ fn d2_numbers_keep_their_kind_and_their_size() {
         r#"{"a":18446744073709551615,"b":-9223372036854775808,"c":100000.0,"d":18446744073709551615,"e":24,"f":24.0}"#
     );
 }
+
+#[test]
+fn types_with_an_argument() {
+    check(
+        r#"
+/// Moves a thing.
+#[client = "SLSMoveThing"]
+routine MoveThing = 1 on session -> none {
+    request {
+        #[binary, none = 0xffff] a: Pid<u32>,
+        #[binary, none = min] b: Rect<Points<f32>>,
+        #[binary] c: Memory<Region<Points>>,
+        #[binary] d: [Bool<u8>; 2],
+        #[binary, plain, none = max] e: Memory<[u32]>,
+    }
+}
+"#,
+        &json!({
+            "id": 1, "port": "session", "summary": "Moves a thing.", "client": "SLSMoveThing", "one_way": true,
+            "request": [
+                {"name": "a", "type": "Pid<u32>", "none": 65535, "evidence": "binary"},
+                {"name": "b", "type": "Rect<Points<f32>>", "none": "min", "evidence": "binary"},
+                {"name": "c", "type": "Region<Points>", "in": "memory", "evidence": "binary"},
+                {"name": "d", "type": "Bool<u8>", "times": 2, "evidence": "binary"},
+                {"name": "e", "type": "u32", "in": "memory", "list": true, "plain": true, "none": "max",
+                 "evidence": "binary"},
+            ],
+        }),
+    );
+    check(
+        "/// A.\n#[binary]\nunit Points;",
+        &json!({"kind": "unit", "summary": "A.", "evidence": "binary"}),
+    );
+    check(
+        "/// A.\n#[binary]\nblob Region<U>: [i32];",
+        &json!({"kind": "bytes", "wire": "i32[]", "parameter": "U", "summary": "A.", "evidence": "binary"}),
+    );
+    check(
+        "/// A.\n#[binary]\nstruct Point<T> { #[binary] x: T }",
+        &json!({
+            "kind": "struct", "parameter": "T", "summary": "A.", "evidence": "binary",
+            "field": [{"name": "x", "type": "T", "evidence": "binary"}],
+        }),
+    );
+    check(
+        "record Thing from server { #[events = \"keys\"] layout \"A\" { #[binary, plain, none = 0] a: Be<u32> = 1 } }",
+        &json!({
+            "kind": "record", "sent_by": "server",
+            "panel": [{"title": "A", "events": "keys", "field": [
+                {"name": "a", "type": "u32", "big_endian": true, "key": 1, "plain": true, "none": 0, "evidence": "binary"},
+            ]}],
+        }),
+    );
+}

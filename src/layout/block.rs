@@ -1,7 +1,7 @@
 //! The places of the fields in one `layout` of a format.
 
 use super::{Items, Layouts, Misfit, limited, limited_integer};
-use crate::ast::{self, Field, FieldType};
+use crate::ast::{self, Field, FieldType, NoneValue};
 use crate::diagnostic::Diagnostic;
 
 /// A field of a layout. One with only a key has the rest from the format with the fields of an event.
@@ -26,6 +26,13 @@ impl<'a> BlockField<'a> {
     pub fn ty(self) -> Option<&'a FieldType> {
         let there = self.event.and_then(|field| field.ty.as_ref());
         self.written.ty.as_ref().or(there)
+    }
+
+    /// The value that means that there is none, if that is written.
+    #[must_use]
+    pub fn none(self) -> Option<&'a NoneValue> {
+        let none = |field: &'a Field| field.front.attributes.none();
+        none(self.written).or_else(|| self.event.and_then(none))
     }
 
     /// Whether the number is shown in hexadecimal, if that is written.
@@ -145,7 +152,9 @@ impl<'a> Layouts<'a> {
             ))
         })?;
         let items = Items::of(ty)?;
-        let fixed = items.filter(|items| !items.is_list && !self.types.is_bytes(items.ty));
+        let fixed = items
+            .as_ref()
+            .filter(|items| !items.is_list && !self.types.is_bytes(&items.ty));
         let size = fixed.map(|items| self.types.size(items)).transpose()?;
         let place = if let Some(key) = &written.key {
             parts.push(BlockPart {

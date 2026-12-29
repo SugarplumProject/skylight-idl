@@ -206,6 +206,7 @@ fn large_files() {
         ("[", 50_000),
         ("#[", 50_000),
         ("Be<", 50_000),
+        ("A<", 50_000),
         ("[ ` ", 10_000),
     ] {
         assert!(!survives(&format!(
@@ -217,6 +218,8 @@ fn large_files() {
             open.repeat(count).trim_end()
         ));
     }
+    let deep = format!("#[binary] a: {}", "A<".repeat(50_000));
+    assert!(!survives(&crate::support::Place::Request.file(&deep)));
     let same = "#[binary] a: u32,".repeat(5_000);
     let errors = diagnostics(&crate::support::Place::Request.file(&same));
     assert_eq!(errors.len(), 4_999);

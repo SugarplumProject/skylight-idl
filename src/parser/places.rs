@@ -90,11 +90,22 @@ impl Place {
         use AttributeWord as A;
 
         match self {
-            Self::MessageField => &[A::Unknown, A::Ignored, A::Hex, A::Tally, A::Max, A::Note],
-            Self::StructField => &[A::Unknown, A::Hex],
+            Self::MessageField => &[
+                A::Unknown,
+                A::Ignored,
+                A::Plain,
+                A::Hex,
+                A::Tally,
+                A::Max,
+                A::None,
+                A::Note,
+            ],
+            Self::StructField => &[A::Unknown, A::Plain, A::Hex, A::None],
             Self::LayoutField => &[
                 A::Unknown,
+                A::Plain,
                 A::Hex,
+                A::None,
                 A::Offset,
                 A::Bits,
                 A::Events,
@@ -105,9 +116,9 @@ impl Place {
             Self::Error => &[A::InRecordings],
             Self::Type => &[A::Hex, A::Tally, A::Apple, A::Source, A::FoundIn],
             Self::Page => &[A::OurSize],
-            Self::Layout => &[A::Folded],
-            Self::Routine
-            | Self::NoReply
+            Self::Layout => &[A::Folded, A::Events],
+            Self::Routine => &[A::Client],
+            Self::NoReply
             | Self::Format
             | Self::FieldValue
             | Self::Others

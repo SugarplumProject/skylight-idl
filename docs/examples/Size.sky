@@ -1,0 +1,6 @@
+/// A width and a height.
+#[recorded]
+struct Size<T> {
+    #[recorded] width: T,
+    #[recorded] height: T,
+}

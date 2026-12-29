@@ -27,7 +27,7 @@ impl<'a> Exporter<'a> {
         let ports: Vec<_> = routine.ports.iter().map(|port| port.value.word()).collect();
         put(&mut table, "ports", ports);
         put(&mut table, "subject", subject.as_str());
-        table.extend(some(&data, &["summary", "summary_evidence"]));
+        table.extend(some(&data, &["summary", "summary_evidence", "client"]));
         let is_one_way =
             matches!(&routine.answer, Some(answer) if matches!(answer.value, Answer::None(_)));
         put(&mut table, "one_way", is_one_way);
@@ -96,8 +96,8 @@ impl<'a> Exporter<'a> {
     /// `name_of` gives the name of a part by its index.
     fn message_field<'m>(
         &self,
-        part: &Part<'_>,
-        field: PartField<'_>,
+        part: &Part<'a>,
+        field: PartField<'a>,
         way: Way,
         name_of: impl Fn(usize) -> &'m String,
     ) -> Result<Table, Misfit> {
@@ -145,7 +145,7 @@ impl<'a> Exporter<'a> {
             });
             put(&mut table, "after", after.collect::<Vec<_>>());
         }
-        match (part.role, ty) {
+        match (part.role, &ty) {
             (Role::Memory | Role::Port, _) => table.extend(some(&data, &["in", "right"])),
             (Role::Text, _) => put(&mut table, "wire", "text"),
             (Role::Bytes, _) => put(&mut table, "wire", "bytes"),
@@ -156,9 +156,18 @@ impl<'a> Exporter<'a> {
             ),
             (_, None) => {}
         }
-        let keys = ["list", "times", "size_of", "length_of", "count_of", "max"];
+        let keys = [
+            "list",
+            "times",
+            "size_of",
+            "length_of",
+            "count_of",
+            "max",
+            "plain",
+            "none",
+        ];
         table.extend(some(&data, &keys));
-        table.extend(self.texts(&data, ty));
+        table.extend(self.texts(&data, ty.as_ref()));
         Ok(table)
     }
 
