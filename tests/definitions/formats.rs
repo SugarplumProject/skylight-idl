@@ -211,7 +211,8 @@ fn an_event_field_elsewhere_is_that_of_event() {
     let found = Set::new().export();
     let fields = &found["formats"]["ThingEvents"]["panels"][0]["fields"];
     let location = serde_json::json!({
-        "name": "location", "key": 56, "type": "f32", "times": 2, "big_endian": true, "wire": "f32",
+        "name": "location", "key": 56, "type": "f32", "times": 2, "big_endian": true, "plain": true,
+        "wire": "f32",
         "meaning": "Where the thing is now.", "evidence": "mac",
     });
     assert_eq!(fields[1], location);
@@ -245,11 +246,16 @@ fn mistakes_are_problems() {
         "[\"Each hand\"]",
         "no layout \"Each hand\" in this file",
     );
-    broken(REGION, "#[recorded] x", "#[sure] x", "no attribute `sure`");
+    broken(
+        REGION,
+        "#[recorded, plain] x",
+        "#[sure] x",
+        "no attribute `sure`",
+    );
     broken(
         EVENT,
         "type: EventType",
-        "type: u64",
+        "type: Tags",
         "field 55 has 1 u32, and its definition says 1 u64",
     );
     broken(
@@ -302,11 +308,16 @@ fn mistakes_are_problems() {
     );
     broken(
         EVENT,
-        "#[recorded] key: u32",
-        "#[recorded] _: u32",
+        "#[recorded, plain] key: u32",
+        "#[recorded, plain] _: u32",
         "only an `unknown` field can be without a name",
     );
-    broken(EVENT, "text: [u32]", "text: [Mood]", "no type `Mood`");
+    broken(
+        EVENT,
+        ", plain] text: [u32]",
+        "] text: [Mood]",
+        "no type `Mood`",
+    );
     broken(
         EVENT,
         "\"GetEvents.both\"",
@@ -322,25 +333,25 @@ fn mistakes_are_problems() {
     broken(
         STREAM,
         "record: bytes",
-        "record: u32",
+        "record: ThingId",
         "has other fields than a kind, a length and a record",
     );
     broken(
         REGION,
-        "#[recorded] y:",
-        "#[recorded] why:",
+        "#[recorded, plain] y:",
+        "#[recorded, plain] why:",
         "can't read the example `box`: no field `y`",
     );
     broken(
         NOTIFICATION,
         "rest: bytes",
-        "rest: u32",
+        "rest: ThingId",
         "it ends before `rest` does",
     );
     broken(
         NOTIFICATION,
         "rest: bytes",
-        "rest: u8",
+        "rest: Mode",
         "does not cover all of its 10 bytes",
     );
 }

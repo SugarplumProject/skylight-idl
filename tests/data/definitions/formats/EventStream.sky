@@ -1,7 +1,7 @@
 /// Records, one after another.
 encoding EventStream from server {
     layout "Each record" {
-        #[recorded] kind: u32 {
+        #[recorded, plain] kind: u32 {
             /// An [event](format:event).
             #[recorded] 0,
             /// A [notification](format:notification).

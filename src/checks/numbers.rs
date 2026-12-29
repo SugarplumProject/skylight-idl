@@ -1,9 +1,9 @@
-//! What a field says about its number: that it is no more than a number, and which value means that there is none.
+//! What a field says about its number: what it is, that it is no more than a number, and which value means that there is none.
 
 use crate::ast::{Field, FieldType, Integer, Name, NoneValue, Shape, TypeName};
 use crate::diagnostic::Diagnostic;
 use crate::source::Span;
-use crate::words::{AttributeWord, NumberType};
+use crate::words::{AttributeWord, GenericType, NumberType};
 
 /// Whether a number has a type.
 pub(super) enum Bare<'a> {
@@ -11,8 +11,8 @@ pub(super) enum Bare<'a> {
     Yes,
     /// It has one, or it is no number.
     No,
-    /// It is the argument of this type. Only a struct has it as the number of its fields.
-    ArgumentOf(&'a Name),
+    /// It is the argument of this type, at this place. Only a struct has it as the number of its fields.
+    ArgumentOf(&'a Name, Span),
 }
 
 impl<'a> Bare<'a> {
@@ -21,9 +21,9 @@ impl<'a> Bare<'a> {
         // The innermost one decides: `Rect<Points<f32>>` has points, and `Rect<Size<f32>>` numbers.
         for ty in field.type_name().into_iter().flat_map(TypeName::levels) {
             found = match (ty, found) {
-                (TypeName::Number(_), Self::ArgumentOf(name)) => Self::ArgumentOf(name),
+                (TypeName::Number(_), of @ Self::ArgumentOf(..)) => of,
                 (TypeName::Number(_), _) => Self::Yes,
-                (TypeName::With(name, _), _) => Self::ArgumentOf(name),
+                (TypeName::With(name, argument), _) => Self::ArgumentOf(name, argument.span),
                 (TypeName::Bool(_) | TypeName::Plain(_) | TypeName::Named(_), _) => Self::No,
             };
         }
@@ -37,6 +37,24 @@ pub(super) fn not_plain(field: &Field) -> Option<Diagnostic> {
     let plain = field.front.attributes.get(word)?;
     let message = format!("only a number without a type is `{word}`");
     Some(Diagnostic::error(plain.span, message))
+}
+
+/// The number has no type, and the field does not say that it is `plain`, or that nobody knows or reads it. `at` is the place of the
+/// error.
+pub(super) fn no_type(field: &Field, at: Span) -> Option<Diagnostic> {
+    let front = &field.front;
+    if front.is_unknown() || front.is_ignored() || front.is_plain() {
+        return None;
+    }
+    let (unknown, plain) = (AttributeWord::Unknown, AttributeWord::Plain);
+    let error = Diagnostic::error(at, "a number needs a type that says what it is");
+    let bool = GenericType::Bool;
+    Some(error.help(format!(
+        "name its type, such as `Seconds<{}>` or `{bool}<{}>`, or write `#[{plain}]` for a plain number and `{unknown}` if it is \
+         not known what it is",
+        NumberType::F32,
+        NumberType::U8,
+    )))
 }
 
 /// `none` is there, and the field has something else than one number.
@@ -68,9 +86,12 @@ pub(super) fn out_of_range(none: &NoneValue, number: NumberType) -> Option<Diagn
 /// What the file alone says about the number of a field. The rest needs the definition of its type. `parameter` is that of the
 /// struct that the field is in.
 pub(super) fn check_number(field: &Field, parameter: Option<&Name>, found: &mut Vec<Diagnostic>) {
-    if matches!(Bare::of(field), Bare::No) {
-        found.extend(not_plain(field));
-    }
+    found.extend(match Bare::of(field) {
+        Bare::Yes => no_type(field, field.place()),
+        Bare::No => not_plain(field),
+        // Only if the type is a struct.
+        Bare::ArgumentOf(..) => None,
+    });
     let Some(none) = field.front.attributes.none() else {
         return;
     };

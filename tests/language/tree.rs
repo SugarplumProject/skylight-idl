@@ -17,8 +17,8 @@ fn item(text: &str) -> Item {
 #[test]
 fn a_routine() {
     let item = item(
-        "/// A.\nroutine MoveThing = 0x10 on session { request { #[tested, max = 8, tally = false, note = \"N.\"] a: u32, \
-         #[binary] b: CountOf<a> } reply { /// C.\n#[recorded, unknown] c: u8 } errors { /// E.\n#[binary] 1001 } \
+        "/// A.\nroutine MoveThing = 0x10 on session { request { #[tested, max = 8, tally = false, note = \"N.\"] a: Pid, \
+         #[binary] b: CountOf<a> } reply { /// C.\n#[recorded, unknown] c: Id } errors { /// E.\n#[binary] 1001 } \
          rules { /// W.\n#[binary] server should not do_it { \"do it\" } } facts { #[header] \"F.\" } }",
     );
     let texts: Vec<_> = item.facts().map(|fact| fact.text.value.as_str()).collect();

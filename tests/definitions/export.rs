@@ -158,8 +158,8 @@ fn the_export_has_what_is_said_about_a_type() {
     let export = Set::new()
         .replace(
             point,
-            "#[recorded] x: i32,",
-            "/// In points.\n#[recorded] x: i32,",
+            "#[recorded, plain] x: i32,",
+            "/// In points.\n#[recorded, plain] x: i32,",
         )
         .replace(point, "y: i32,", "y: i32,\nunknowns { \"Why.\" }")
         .export();
@@ -176,8 +176,8 @@ fn the_export_has_what_is_said_about_a_type() {
     let point = json!({
         "kind": "struct", "summary": "A point.", "evidence": "mac", "size": 8,
         "fields": [
-            {"name": "x", "type": "i32", "at": 0, "meaning": "In points.", "evidence": "mac"},
-            {"name": "y", "type": "i32", "at": 4, "evidence": "mac"},
+            {"name": "x", "type": "i32", "plain": true, "at": 0, "meaning": "In points.", "evidence": "mac"},
+            {"name": "y", "type": "i32", "plain": true, "at": 4, "evidence": "mac"},
         ],
         "facts": [], "rules": [], "unknowns": ["Why."],
     });
@@ -341,8 +341,8 @@ fn the_export_has_types_with_an_argument() {
             "/// A length.\n#[binary]\nunit Points;\n",
         )
         .replace(point, "struct Point {", "struct Point<T> {")
-        .replace(point, "x: i32", "x: T")
-        .replace(point, "y: i32", "y: T")
+        .replace(point, "#[recorded, plain] x: i32", "#[recorded] x: T")
+        .replace(point, "#[recorded, plain] y: i32", "#[recorded] y: T")
         .replace(
             "routines/things/GetPoints.sky",
             "[Point]",

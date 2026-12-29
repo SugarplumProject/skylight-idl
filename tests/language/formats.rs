@@ -8,22 +8,22 @@ fn formats() {
     check(&[
         (
             Record,
-            r#"#[binary] layout "A" { #[binary] a: u32 }"#,
+            r#"#[binary] layout "A" { #[binary] a: Pid }"#,
             &["2:5: a layout has no evidence"],
         ),
         (
             Record,
-            r#"#[hex] layout "A" { #[binary] a: u32 }"#,
+            r#"#[hex] layout "A" { #[binary] a: Pid }"#,
             &["2:7: a layout has no `hex`"],
         ),
         (
             Record,
-            "layout A { #[binary] a: u32 }",
+            "layout A { #[binary] a: Pid }",
             &["2:12: expected the title of the layout in quotation marks, found `A`"],
         ),
         (
             Record,
-            r#"layout "A" { #[binary] a: u32 } layout "A" { #[binary] a: u32 }"#,
+            r#"layout "A" { #[binary] a: Pid } layout "A" { #[binary] a: Pid }"#,
             &[r#"2:44: "A" is there twice"#],
         ),
         (

@@ -180,7 +180,7 @@ fn a_type_in_words() {
         )
         .with(
             "types/Flags.sky",
-            "/// A.\n#[binary]\nstruct Flags { #[binary] a: u8, #[binary] b: [u8; 5] }\n",
+            "/// A.\n#[binary]\nstruct Flags { #[binary, plain] a: u8, #[binary, plain] b: [u8; 5] }\n",
         );
     with_layouts(&set, |layouts| {
         let words = |name| {

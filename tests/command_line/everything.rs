@@ -118,7 +118,7 @@ fn a_problem_between_files_points_at_its_place() {
     folder.replace(
         "definitions/routines/things/GetThing.sky",
         "thing: ThingId",
-        "thing: u64",
+        "thing: Tags",
     );
     folder.replace("definitions/counts/one.toml", "[[1, 2]]", "[[3, 2]]");
     let (is_fine, output, errors) = folder.run(&["check", "definitions"], "");

@@ -20,7 +20,7 @@ fn c1_how_many_there_are_is_at_least_one() {
         }
     }
     check(&[
-        (Request, "#[binary] a: [u32; 1],", &[]),
+        (Request, "#[binary] a: [Pid; 1],", &[]),
         (File, "/// A.\n#[binary]\nid ThingId: [u8; 1];", &[]),
     ]);
 }
@@ -29,8 +29,8 @@ fn c1_how_many_there_are_is_at_least_one() {
 fn c1_these_numbers_are_not_negative() {
     const WANTED: &str = "this number can't be less than 0";
     let cases = [
-        (Request, "#[binary, max = N] a: u32,", "4:25"),
-        (Layout, "#[binary, offset = N] a: u32,", "3:28"),
+        (Request, "#[binary, max = N] a: Pid,", "4:25"),
+        (Layout, "#[binary, offset = N] a: Pid,", "3:28"),
         (Layout, "#[binary, bits(N..=3)] a,", "3:24"),
         (Layout, "#[binary, bits(0..=N)] a,", "3:28"),
         (

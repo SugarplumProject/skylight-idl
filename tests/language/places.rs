@@ -66,28 +66,28 @@ const FRONTS: &[Row] = {
         ),
         (
             Place::Request,
-            ("", "a: u32,"),
+            ("", "a: Pid,"),
             Optional,
             Needed,
             &[Unknown, Ignored, Plain, Hex, Tally, Max, None, Note],
         ),
         (
             Place::Struct,
-            ("", "a: u32,"),
+            ("", "a: Pid,"),
             Optional,
             Needed,
             &[Unknown, Plain, Hex, None],
         ),
         (
             Place::Layout,
-            ("", "a: u32,"),
+            ("", "a: Pid,"),
             Optional,
             Needed,
             &[Unknown, Plain, Hex, None, Offset, Bits, Events, Seen, Note],
         ),
         (
             Place::Layout,
-            ("#[binary] a: u32 { ", "1 },"),
+            ("#[binary] a: Pid { ", "1 },"),
             Needed,
             Needed,
             &[],
@@ -132,7 +132,7 @@ const FRONTS: &[Row] = {
         ),
         (
             Place::Record,
-            ("", "layout \"A\" { #[binary] a: u32 }"),
+            ("", "layout \"A\" { #[binary] a: Pid }"),
             Optional,
             Never,
             &[Folded, Events],
@@ -140,7 +140,7 @@ const FRONTS: &[Row] = {
         // The other blocks, and what has nothing in front of it but comments.
         (
             Place::Routine,
-            ("", "request { #[binary] a: u32 }"),
+            ("", "request { #[binary] a: Pid }"),
             Never,
             Never,
             &[],
@@ -272,15 +272,15 @@ fn a3_and_a6_what_stands_in_front_of_what() {
 /// A block as it is written.
 const fn block(word: BlockWord) -> &'static str {
     match word {
-        Request => "request { #[binary] a: u32 }",
-        Reply => "reply { #[binary] a: u32 }",
+        Request => "request { #[binary] a: Pid }",
+        Reply => "reply { #[binary] a: Pid }",
         Errors => "errors { /// A.\n#[binary] 1 }",
         Facts => "facts { #[binary] \"A.\" }",
         Rules => "rules { /// A.\n#[binary] server may a { \"A.\" } }",
         Unknowns => "unknowns { \"A.\" }",
         Lifetime => "#[binary] lifetime { made_by: \"A.\" }",
         Page => "#[binary] page { port: MoveThing.a }",
-        Layout => "layout \"A\" { #[binary] a: u32 }",
+        Layout => "layout \"A\" { #[binary] a: Pid }",
         Examples => "examples { \"A\" }",
     }
 }

@@ -2,9 +2,9 @@
 record Notification from server {
     layout "Notification" {
         /// What it is about.
-        #[recorded] type: u32,
+        #[recorded, plain] type: u32,
         /// It counts up.
-        #[recorded] sequence: u32,
+        #[recorded, plain] sequence: u32,
         /// All else.
         #[recorded] rest: bytes,
     }

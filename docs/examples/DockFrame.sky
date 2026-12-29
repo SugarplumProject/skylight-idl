@@ -5,5 +5,5 @@ struct DockFrame {
     /// 5 is the only one recorded.
     #[recorded, unknown] reason: i32,
     /// 2 for a Dock at the bottom. No other value was recorded.
-    #[recorded] orientation: i32,
+    #[recorded] orientation: DockOrientation,
 }

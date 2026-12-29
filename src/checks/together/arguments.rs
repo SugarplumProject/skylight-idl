@@ -2,7 +2,9 @@
 
 use super::Checker;
 use crate::ast::{Argument, Field, FieldType, Name, Type, TypeName, Wire, WireItem};
-use crate::checks::numbers::{Bare, is_parameter, not_one_number, not_plain, out_of_range};
+use crate::checks::numbers::{
+    Bare, is_parameter, no_type, not_one_number, not_plain, out_of_range,
+};
 use crate::diagnostic::Diagnostic;
 use crate::layout::{Items, Members};
 use crate::source::Span;
@@ -139,11 +141,12 @@ impl Checker<'_> {
         ty: Option<&FieldType>,
         found: &mut Vec<Diagnostic>,
     ) {
-        if let Bare::ArgumentOf(name) = Bare::of(field) {
+        if let Bare::ArgumentOf(name, at) = Bare::of(field) {
             let kind = self.definition(name).map(|definition| definition.kind);
-            if kind != Some(TypeKind::Struct) {
-                found.extend(not_plain(field));
-            }
+            found.extend(match kind {
+                Some(TypeKind::Struct) => no_type(field, at),
+                _ => not_plain(field),
+            });
         }
         let Some(none) = field.front.attributes.none() else {
             return;

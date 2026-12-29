@@ -8,6 +8,6 @@ record ThingEvents from server {
         /// The same number as in all events.
         #[recorded, unknown] _ = 53,
         /// How far it went.
-        #[recorded] distance: u32 = 11,
+        #[recorded, plain] distance: u32 = 11,
     }
 }

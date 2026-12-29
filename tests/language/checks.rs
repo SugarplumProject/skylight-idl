@@ -41,7 +41,7 @@ fn v1_only_the_file_with_the_version_has_one() {
 #[test]
 fn e4_the_checks_report_all_they_find_in_the_order_of_the_file() {
     let text = Request.file(
-        "#[binary] size: SizeOf<gone>,\n#[binary] a: u32,\n#[binary] a: u32,\n#[binary] b: CountOf<b>,",
+        "#[binary] size: SizeOf<gone>,\n#[binary] a: Pid,\n#[binary] a: Pid,\n#[binary] b: CountOf<b>,",
     );
     assert_eq!(
         errors(&text),

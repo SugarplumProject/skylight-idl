@@ -8,7 +8,7 @@ use crate::folder::{BAD, Folder, PROGRAM, short};
 fn errors_of(count: usize) -> String {
     let text = format!(
         "/// Moves.\nroutine MoveThing = 1 on session -> none {{ request {{ {} }} }}\n",
-        "#[binary] a: u32, ".repeat(count)
+        "#[binary] a: Pid, ".repeat(count)
     );
     let folder = Folder::new(&format!("many_{count}"), &[]);
     let (is_fine, _, errors) = folder.run(&["check", "-"], &text);

@@ -67,7 +67,6 @@ fn what_can_be_an_argument() {
         "Mode<u32>",
         "Tags<u32>",
         "Place<Points<f32>>",
-        "Place<f64>",
         "Place<Pid>",
         "Place<Pid<u32>>",
         "Place<Uuid>",
@@ -273,6 +272,44 @@ fn a7_plain_needs_a_bare_number() {
 }
 
 #[test]
+fn c6_the_number_in_a_struct_needs_a_type() {
+    let needs = "a number needs a type that says what it is";
+    for ty in ["Place<f32>", "Rect<Size<f32>>", "[Place<u8>; 2]"] {
+        assert_eq!(
+            with_field(&format!("#[recorded] from: {ty}")),
+            [needs],
+            "{ty}"
+        );
+        for word in ["plain", "unknown", "ignored"] {
+            let field = format!("#[recorded, {word}] from: {ty}");
+            assert_eq!(with_field(&field), [""; 0], "{field}");
+        }
+    }
+    // In a struct too, and in a layout.
+    let other = |ty: &str| {
+        let text =
+            format!("/// A.\n#[binary]\nstruct Other<T> {{ #[binary] a: T, #[binary] b: {ty} }}\n");
+        set().with("types/Other.sky", &text).problems()
+    };
+    assert_eq!(other("Size<T>"), [""; 0]);
+    assert_eq!(other("Size<f32>"), [format!("types/Other.sky: {needs}")]);
+    let event = |ty: &str| {
+        let field = format!("#[recorded, unknown] _ = 53,\n/// A.\n#[recorded] other: {ty} = 12");
+        let set = set().replace(
+            "formats/ThingEvents.sky",
+            "#[recorded, unknown] _ = 53",
+            &field,
+        );
+        set.problems()
+    };
+    assert_eq!(event("Size<Points<f32>>"), [""; 0]);
+    assert_eq!(
+        event("Size<f32>"),
+        [format!("formats/ThingEvents.sky: {needs}")]
+    );
+}
+
+#[test]
 fn a8_none_is_in_the_range_of_the_number() {
     let with = |none: &str, ty: &str| with_field(&format!("#[recorded, none = {none}] from: {ty}"));
     for (none, ty) in [
@@ -295,7 +332,7 @@ fn a8_none_is_in_the_range_of_the_number() {
         ("256", "Mode", "a `u8` is from 0 to 255"),
         ("0", "Uuid", one),
         ("0", "Point", one),
-        ("0", "Place<f32>", one),
+        ("0", "Place<Points<f32>>", one),
     ] {
         assert_eq!(with(none, ty), [wanted], "{none} {ty}");
     }
@@ -422,7 +459,11 @@ fn a_struct_with_a_parameter_is_read() {
     let point = |x, y| list([Value::Integer(x), Value::Integer(y)]);
     let same = set()
         .replace(GET_POINTS, FROM, "from: Place<Points<i32>>")
-        .replace(GET_POINTS, "Memory<[Point]>", "Memory<[Place<i32>]>");
+        .replace(
+            GET_POINTS,
+            "Memory<[Point]>",
+            "Memory<[Place<Points<i32>>]>",
+        );
     assert_eq!(same.problems(), [""; 0]);
     let found = values(&same, "GetPoints", 0);
     assert_eq!(found, values(&Set::new(), "GetPoints", 0));
@@ -470,6 +511,7 @@ fn a_type_with_an_argument_is_counted_as_its_number() {
 fn t5_an_event_can_have_fields_with_an_argument() {
     let event = "formats/Event.sky";
     let set = set()
+        .replace(event, ", plain, events", ", events")
         .replace(event, "[Be<f32>; 2] = 56", "Be<Points<f32>> = 56")
         .replace(event, "#[folded]", "#[folded, events = \"all\"]");
     // The example has two of them.

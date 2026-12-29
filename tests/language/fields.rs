@@ -1,4 +1,4 @@
-//! Types of fields, and the fields of a layout (rules T1 to T7, A7, A8 and M3 to M5).
+//! Types of fields, and the fields of a layout (rules T1 to T7, A7, A8, M3 to M5 and the numbers of C2).
 
 use crate::support::Place::*;
 use crate::support::check;
@@ -19,7 +19,7 @@ fn types_of_fields() {
                 "4:19: `A` can't be the name of a field: it starts with a small letter, and has only small letters, digits and `_`",
             ],
         ),
-        (Request, "#[binary] _: u32,", &[]),
+        (Request, "#[binary] _: Pid,", &[]),
         (
             Request,
             "#[binary] a: U_x,",
@@ -237,7 +237,7 @@ fn fields_of_a_layout() {
         ),
         (
             Layout,
-            "#[binary] a: u32 { /// A.\n#[binary] 1, /// B.\n#[binary] 0x1 },",
+            "#[binary] a: Pid { /// A.\n#[binary] 1, /// B.\n#[binary] 0x1 },",
             &["5:19: `0x1` is there twice"],
         ),
     ]);
@@ -410,7 +410,7 @@ fn a8_none_is_a_value_of_one_number() {
     check(&[
         (
             Request,
-            "#[binary, none = 0xffff] a: u16, #[binary, none = -1] b: i32, #[binary, none = min] c: f32, #[binary, none = max] d: u64,",
+            "#[binary, none = 0xffff, plain] a: u16, #[binary, none = -1, plain] b: i32, #[binary, none = min, plain] c: f32, #[binary, none = max, plain] d: u64,",
             &[],
         ),
         // The number of `Pid` is in another file, and so is that of field 1.
@@ -421,18 +421,18 @@ fn a8_none_is_a_value_of_one_number() {
         ),
         (
             Layout,
-            "#[binary, none = 0] a: Be<u32>, #[binary, none = 300] b = 1,",
+            "#[binary, none = 0, plain] a: Be<u32>, #[binary, none = 300] b = 1,",
             &[],
         ),
         (Struct, "#[binary, none = 0] a: Bool<u8>,", &[]),
         (
             Request,
-            "#[binary, none = 256] a: u8,",
+            "#[binary, none = 256, plain] a: u8,",
             &["4:26: a `u8` is from 0 to 255"],
         ),
         (
             Request,
-            "#[binary, none = -1] a: u32,",
+            "#[binary, none = -1, plain] a: u32,",
             &["4:26: a `u32` is from 0 to 4294967295"],
         ),
         (
@@ -447,17 +447,17 @@ fn a8_none_is_a_value_of_one_number() {
         ),
         (
             Request,
-            "#[binary, none = 0] a: [u32],",
+            "#[binary, none = 0, plain] a: [u32],",
             &[&format!("4:19: {one}")],
         ),
         (
             Request,
-            "#[binary, none = 0] a: [u32; 2],",
+            "#[binary, none = 0, plain] a: [u32; 2],",
             &[&format!("4:19: {one}")],
         ),
         (
             Request,
-            "#[binary, none = 0] a: Memory<[u32]>,",
+            "#[binary, none = 0, plain] a: Memory<[u32]>,",
             &[&format!("4:19: {one}")],
         ),
         (
@@ -482,12 +482,12 @@ fn a8_none_is_a_value_of_one_number() {
         ),
         (
             Request,
-            "#[binary, none = 1.0] a: f32,",
+            "#[binary, none = 1.0, plain] a: f32,",
             &["4:26: expected an integer, `min` or `max`, found `1.0`"],
         ),
         (
             Request,
-            "#[binary, none = least] a: f32,",
+            "#[binary, none = least, plain] a: f32,",
             &["4:26: expected an integer, `min` or `max`, found `least`"],
         ),
         (
@@ -495,5 +495,56 @@ fn a8_none_is_a_value_of_one_number() {
             "#[binary, none] a: f32,",
             &["4:23: expected `=`, found `]`"],
         ),
+    ]);
+}
+
+#[test]
+fn c2_a_number_has_a_type() {
+    let needs = |at: &str| format!("{at}: a number needs a type that says what it is");
+    for (place, at) in [(Request, "4:19"), (Struct, "4:15"), (Layout, "3:19")] {
+        let mut types = vec!["u32", "f64", "[u8; 6]"];
+        if !matches!(place, Struct) {
+            types.push("[u32]");
+        }
+        if matches!(place, Request) {
+            types.push("Memory<[u32]>");
+        }
+        if matches!(place, Layout) {
+            types.extend([
+                "Be<u32>",
+                "[Be<f32>; 2]",
+                "u32 = 3",
+                "u32 { /// B.\n#[binary] 1 }",
+            ]);
+        }
+        for ty in types {
+            check(&[
+                (place, &format!("#[binary] a: {ty},"), &[&needs(at)]),
+                (place, &format!("#[binary, plain] a: {ty},"), &[]),
+            ]);
+            // Such a field has a text or values, and not both.
+            if !ty.contains('{') {
+                check(&[(place, &format!("#[binary, unknown] a: {ty},"), &[])]);
+            }
+        }
+    }
+    check(&[
+        (Request, "#[binary, ignored] a: u32,", &[]),
+        // These have no number, or always the same kind of it.
+        (
+            Request,
+            "#[binary] a: bytes, #[binary] b: str, #[binary] c: Port<MOVE_SEND>, #[binary] d: SizeOf<a>, #[binary] e: [Pid],
+             #[binary] f: CountOf<e>,",
+            &[],
+        ),
+        (
+            Layout,
+            "#[binary, bits(0..=3)] a, #[binary, bits(4..=5)] b { /// B.\n#[binary] 1 }, #[binary] c = 3, #[binary] d: [\"All\"],",
+            &[],
+        ),
+        // Whether `Size` is a struct is in another file.
+        (Request, "#[binary] a: Size<f32>,", &[]),
+        (File, "/// A.\n#[binary] struct Size<T> { #[binary] width: T }", &[]),
+        (File, "/// A.\n#[binary] quantity Time: u64;", &[]),
     ]);
 }

@@ -87,8 +87,8 @@ A comment behind an opening brace belongs to the first thing in the braces. The 
 
 ```rust
 // Belongs to the field.
-/// In points.
-#[binary] width: f32, // Belongs to the field too.
+/// Without the shadow.
+#[binary] width: Points<f32>, // Belongs to the field too.
 // Belongs to the end of the block.
 ```
 
@@ -393,14 +393,14 @@ If no recording has the routine, an evidence says how we know that there is no r
 ```rust
 request {
     /// The pixels of all images.
-    #[recorded] pixels: Memory<[u32]>,
+    #[recorded, plain] pixels: Memory<[u32]>,
     /// The cursor's name.
     #[recorded, tally, max = 128] name: str,
     /// Number of words in `images`: four for each image.
     #[binary, max = 256] word_count: CountOf<images>,
     /// For each image its width, its height, its first pixel and its number of pixels. The last
     /// one is not read.
-    #[binary] images: [u32],
+    #[binary, plain] images: [u32],
     /// Number of pixels, not of bytes.
     #[binary] pixel_count: CountOf<pixels>,
 }
@@ -529,8 +529,8 @@ layout "The bits of a key" {
 }
 
 layout "Every event" {
-    /// The pointer on the desktop, in points from the top left.
-    #[recorded] location: [Be<f32>; 2] = 56,
+    /// The pointer on the desktop, from the top left.
+    #[recorded] location: [Be<DesktopPoints<f32>>; 2] = 56,
     #[recorded, unknown, seen = "0 in every sample"] _: u32 = 54,
 }
 ```
@@ -656,6 +656,7 @@ Three kinds of checks, by what they need to know:
 - `SizeOf` and `CountOf` name another field of the same list.
 - `["…"]` names a layout of the same file.
 - In `bits(a..=b)`, b is not less than a.
+- A number has a type that says what it is, such as `Seconds<f32>`, `Pid<u32>` or `Bool<u8>`. This is about every field of a message, a struct or a layout that has a number type, also in a list, as in `[u32; 6]`, `Memory<[u32]>` and `Be<u32>`. A field without a type needs `plain`, `unknown` or `ignored`. If the values are named behind it, it needs a type too. `SizeOf`, `CountOf`, `bits` and a field with only a key are fine as they are.
 - The parameter of a struct is the type of a field, or in it, and has no argument.
 - `plain` is on a field whose number has no type. `none` is on a field with one number, and is a value of it. If the number depends on a type with a definition, the checks below look at it.
 
@@ -685,7 +686,9 @@ Three kinds of checks, by what they need to know:
 - Every type that is named anywhere has a definition, and the argument that its kind needs (**T5**, **T7**, **Y8**, **Y9**, **Y10**), and no other one. A type that nothing uses is no error.
 - A type has not the name of a routine in the table, and no parameter has that of a type.
 - Only a `blob` has something else on the wire than a number or `[…; n]`. A `unit` has nothing.
-- A field of a struct has a fixed size. No struct is a part of itself, also not by an argument. A field without a name has a text or `unknown`.
+- A field of a struct has a fixed size. No struct is a part of itself, also not by an argument.
+- A number that is the argument of a struct needs a type like any other (**C2**): `Size<f32>` is an error without `plain`, `unknown` or `ignored`, and `Size<Points<f32>>` is not. This needs the definition, because `Points<f32>` looks the same.
+- A field without a name has a text or `unknown`.
 - A value has either a name or a meaning, or it is `unknown`.
 
 **C7** Routines:
@@ -780,7 +783,7 @@ lifetime {
 /// The button: 0 left, 1 right, 2 middle, then the others.
 #[header]
 #[seen = "0 on moves and for the left button, and 1 and 2 once each"]
-button: u32 = 3,
+button: MouseButton = 3,
 ```
 
 **F9** The attributes of an item and of a block always stand above it, in the way of **F8**. The evidence of `none` stays in its line.
@@ -832,10 +835,10 @@ syntax 2;
 
 | Version | Changes |
 | --- | --- |
-| 2 | Types have arguments (**T5**), and with them another size (**T7**). New are `Bool<…>` (**T6**), the kind `unit` (**Y8**), a parameter of a `struct` (**Y9**) and of a `blob` (**Y10**), the attributes `plain`, `none` and `client` (**A3**), `events` on a layout, and the path to a field of a struct (**K3**). `Bool` can't be the name of a type any more |
+| 2 | Types have arguments (**T5**), and with them another size (**T7**). New are `Bool<…>` (**T6**), the kind `unit` (**Y8**), a parameter of a `struct` (**Y9**) and of a `blob` (**Y10**), the attributes `plain`, `none` and `client` (**A3**), `events` on a layout, and the path to a field of a struct (**K3**). `Bool` can't be the name of a type any more, and a number without a type is an error (**C2**) |
 | 1 | The first one |
 
-A file of version 1 that has no type with the name `Bool` means the same in version 2.
+What a file of version 1 says means the same in version 2, but its numbers need types.
 
 ### Files
 
@@ -849,7 +852,7 @@ The definitions stay in their folders: `routines/SUBJECT/NAME.sky`, `types/NAME.
 error: expected `,` or `}`, found `#[`
  --> routines/things/MoveThing.sky:5:9
   |
-5 |         #[recorded] x: f32,
+5 |         #[recorded] x: Points<f32>,
   |         ^^ expected `,` or `}`
 ```
 
@@ -859,9 +862,9 @@ If a second place explains the first, it is marked too. If it is clear how to go
 error: `x` is there twice
  --> routines/things/MoveThing.sky:6:21
   |
-5 |         #[recorded] x: f32,
+5 |         #[recorded] x: Points<f32>,
   |                     - the first one
-6 |         #[recorded] x: f32,
+6 |         #[recorded] x: Points<f32>,
   |                     ^ the second one
   |
 help: use `_` for a field that has no name
@@ -884,7 +887,7 @@ Some errors, each with its file. They are written short here, as line, column an
 routine MoveThing = 100 on connection -> none {
     request {
         #[recorded] thing: ThingId
-        #[recorded] x: f32,
+        #[recorded] x: Points<f32>,
     }
 }
 ```
@@ -966,7 +969,7 @@ routine MoveThing = 100 on connection -> none {
 /// Moves a thing.
 routine MoveThing = 100 on connection -> none {
     request {
-        #[recorded] x: /* in points */ f32,
+        #[recorded] x: /* on the desktop */ Points<f32>,
     }
 }
 ```
@@ -980,8 +983,8 @@ routine MoveThing = 100 on connection -> none {
 routine MoveThing = 100 on connection -> none {
     request {
         #[recorded]
-        // In points.
-        x: f32,
+        // On the desktop.
+        x: Points<f32>,
     }
 }
 ```
@@ -1007,7 +1010,7 @@ flags ThingTags: u64 {
 /// Where a thing is.
 #[recorded, hex = true]
 struct ThingFrame {
-    #[recorded] x: f32,
+    #[recorded] x: Points<f32>,
 }
 ```
 
@@ -1020,7 +1023,7 @@ struct ThingFrame {
 record Thing from server {
     #[recorded]
     layout "Mouse" {
-        #[recorded] button: u32 = 3,
+        #[recorded] button: MouseButton = 3,
     }
 }
 ```
@@ -1056,14 +1059,28 @@ routine MoveThing = 100 on connection -> none {
 /// Moves a thing.
 routine MoveThing = 100 on connection -> none {
     request {
-        /// How far.
-        #[recorded, none = -1, plain] distance: u32,
+        /// In how many steps.
+        #[recorded, plain, none = -1] steps: u32,
     }
 }
 ```
 
 ```text
-5:28: error: a `u32` is from 0 to 4294967295
+5:35: error: a `u32` is from 0 to 4294967295
+```
+
+```rust
+/// Moves a thing.
+routine MoveThing = 100 on connection -> none {
+    request {
+        /// How long it takes, in seconds.
+        #[recorded] duration: f32,
+    }
+}
+```
+
+```text
+5:21: error: a number needs a type that says what it is
 ```
 
 ```rust
@@ -1091,6 +1108,7 @@ The checks of **C2** point at these places:
 | Something is there twice | The second one, and the first one as a second place | `x` is there twice |
 | The field of a `SizeOf` or `CountOf` | The name in `<…>` | no other field `shape` in this `request` |
 | The layout in `["…"]` | The text | no layout "Each band" in this file |
+| A number without a type | The field, or the argument of a struct | a number needs a type that says what it is |
 | A parameter without a use | The parameter | no field has the type `T` |
 | `plain` on a number with a type | The attribute | only a number without a type is `plain` |
 | `none` on something else than one number | The attribute | only a field with one number has `none` |

@@ -139,7 +139,7 @@ fn routines() {
         ),
         (
             File,
-            "/// A.\nroutine MoveThing = 1 on session -> none { request { #[binary] a: u32",
+            "/// A.\nroutine MoveThing = 1 on session -> none { request { #[binary] a: Pid",
             &["2:70: expected `,` or `}`, found the end of the file"],
         ),
         (
@@ -149,40 +149,40 @@ fn routines() {
         ),
         (
             Routine,
-            r#"layout "A" { #[binary] a: u32 }"#,
+            r#"layout "A" { #[binary] a: Pid }"#,
             &["3:5: a routine has no `layout`"],
         ),
         (
             Routine,
-            "#[binary] request { #[binary] a: u32 }",
+            "#[binary] request { #[binary] a: Pid }",
             &["3:5: `request` has no attributes"],
         ),
         (
             Routine,
-            "/// A.\nrequest { #[binary] a: u32 }",
+            "/// A.\nrequest { #[binary] a: Pid }",
             &["3:5: `request` has no `///` text"],
         ),
         (Routine, "request {}", &["3:13: nothing is in these braces"]),
         (
             Routine,
-            "request { #[binary] a: u32 },",
+            "request { #[binary] a: Pid },",
             &["3:33: a block has no comma behind it"],
         ),
         (
             Routine,
-            "request #[binary] a: u32",
+            "request #[binary] a: Pid",
             &["3:13: expected `{`, found `#[`"],
         ),
         (
             Routine,
-            "requests { #[binary] a: u32 }",
+            "requests { #[binary] a: Pid }",
             &[
                 "3:5: expected `request`, `reply`, `errors`, `facts`, `rules` or `unknowns`, found `requests`",
             ],
         ),
         (
             Routine,
-            "request { #[binary] a: u32, } request { #[binary] a: u32 }",
+            "request { #[binary] a: Pid, } request { #[binary] a: Pid }",
             &["3:35: `request` is there twice"],
         ),
         (
@@ -223,12 +223,12 @@ fn what_only_the_whole_file_shows() {
         ),
         (
             File,
-            "/// A.\nroutine MoveThing = 1 on session -> status { reply { #[binary] a: u32 } }",
+            "/// A.\nroutine MoveThing = 1 on session -> status { reply { #[binary] a: Pid } }",
             &["2:9: say what comes back in one way: a `reply` block, `-> status` or `-> none`"],
         ),
         (
             Request,
-            "#[binary] a: u32, #[binary] a: u32, #[binary] a: SizeOf<a>, #[binary] b: CountOf<b>,",
+            "#[binary] a: Pid, #[binary] a: Pid, #[binary] a: SizeOf<a>, #[binary] b: CountOf<b>,",
             &[
                 "4:37: `a` is there twice",
                 "4:55: `a` is there twice",
@@ -244,17 +244,17 @@ fn commas_and_ends() {
     check(&[
         (
             Request,
-            "#[binary] a: u32; #[binary] b: u32,",
+            "#[binary] a: u32; #[binary] b: Pid,",
             &["4:25: expected `,` or `}`, found `;`"],
         ),
         (
             Request,
-            "#[binary] a: u32 // no comma\n#[binary] b: u32,",
+            "#[binary] a: Pid // no comma\n#[binary] b: Pid,",
             &["5:9: expected `,` or `}`, found `#[`"],
         ),
         (
             Request,
-            "#[binary] a: u32 // no comma\n, #[binary] b: u32,",
+            "#[binary] a: Pid // no comma\n, #[binary] b: Pid,",
             &["5:9: the comma comes before the comment behind it"],
         ),
         (
@@ -267,7 +267,7 @@ fn commas_and_ends() {
             r#"#[binary] "A."#,
             &[r#"4:19: this text has no closing `"`"#],
         ),
-        (Request, "#[binary] a: u32, @", &["4:27: unexpected `@`"]),
+        (Request, "#[binary] a: Pid, @", &["4:27: unexpected `@`"]),
     ]);
 }
 
@@ -286,7 +286,7 @@ fn a3_the_function_that_sends_it() {
         ),
         (
             Request,
-            "#[binary, client = \"SLSMoveThing\"] a: u32,",
+            "#[binary, client = \"SLSMoveThing\"] a: Pid,",
             &["4:19: a message field has no `client`"],
         ),
     ]);

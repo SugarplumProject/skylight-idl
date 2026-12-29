@@ -14,7 +14,7 @@ fn the_layout_is_compared_with_the_table() {
     broken(
         GET_THING,
         "thing: ThingId",
-        "thing: u64",
+        "thing: Tags",
         "the request is 40 bytes at least",
     );
     broken(
@@ -403,7 +403,7 @@ fn fields() {
     broken(
         SET_NAME,
         "SizeOf<value>",
-        "u32",
+        "ThingId",
         "one field has to have the size of this memory",
     );
     broken(
@@ -531,11 +531,16 @@ fn types() {
     );
     broken(
         "types/Point.sky",
-        "y: i32",
-        "y: Region",
+        "#[recorded, plain] y: i32",
+        "#[recorded] y: Region",
         "`Region` is a `blob`, whose size varies",
     );
-    broken("types/Point.sky", "y: i32", "y: Mood", "no type `Mood`");
+    broken(
+        "types/Point.sky",
+        ", plain] y: i32",
+        "] y: Mood",
+        "no type `Mood`",
+    );
     broken(
         "types/Point.sky",
         "y: i32",

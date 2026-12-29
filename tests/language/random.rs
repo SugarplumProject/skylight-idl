@@ -197,7 +197,7 @@ fn comments_survive() {
 #[test]
 fn large_files() {
     let fields: String = (0..5_000)
-        .map(|index| format!("#[binary] a{index}: u32,\n"))
+        .map(|index| format!("#[binary] a{index}: Pid,\n"))
         .collect();
     let text = crate::support::Place::Request.file(&fields);
     assert!(survives(&text));
@@ -220,7 +220,7 @@ fn large_files() {
     }
     let deep = format!("#[binary] a: {}", "A<".repeat(50_000));
     assert!(!survives(&crate::support::Place::Request.file(&deep)));
-    let same = "#[binary] a: u32,".repeat(5_000);
+    let same = "#[binary] a: Pid,".repeat(5_000);
     let errors = diagnostics(&crate::support::Place::Request.file(&same));
     assert_eq!(errors.len(), 4_999);
 }

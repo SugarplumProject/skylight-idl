@@ -43,24 +43,24 @@ fn types() {
         ),
         (
             Struct,
-            r#"#[binary] facts: u32, facts { #[binary] "A." }"#,
+            r#"#[binary] facts: Pid, facts { #[binary] "A." }"#,
             &[],
         ),
         (
             Struct,
-            "facts: u32,",
+            "facts: Pid,",
             &[
                 "4:5: no evidence: a struct field starts with `#[recorded]`, `#[binary]`, `#[tested]`, `#[inferred]` or `#[header]`",
             ],
         ),
         (
             Struct,
-            r#"#[binary] a: u32 facts { #[binary] "A." }"#,
+            r#"#[binary] a: Pid facts { #[binary] "A." }"#,
             &["4:22: expected `,` or `}`, found `facts`"],
         ),
         (
             Struct,
-            "request { #[binary] a: u32 }",
+            "request { #[binary] a: Pid }",
             &["4:5: a `struct` has no `request`"],
         ),
         (
@@ -112,7 +112,7 @@ fn types() {
         ),
         (
             Enum,
-            "#[binary] a: u32,",
+            "#[binary] a: Pid,",
             &[
                 "4:15: `a` can't be the name of a value: it starts with a capital letter, and has only capital letters, digits and `_`",
             ],
