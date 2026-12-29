@@ -9,13 +9,15 @@ check: check-commit clippy test check-docs
 check-commit: check-links
     cargo fmt -- --check
 
-# Clippy for everything
+# Clippy for everything, and for the library as other programs use it
 clippy:
     cargo clippy --locked --all-targets -- -D warnings
+    cargo clippy --locked --all-targets --no-default-features -- -D warnings
 
-# Run the tests
+# Run the tests, and those of the library as other programs use it
 test:
     cargo test --locked
+    cargo test --locked --no-default-features
 
 # Check rustdoc, without keeping it
 check-docs:

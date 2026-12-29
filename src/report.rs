@@ -4,6 +4,7 @@ use std::io::{IsTerminal, Write};
 use std::path::Path;
 
 use skylight_idl::diagnostic::{Color, Diagnostic, Severity, render_without_place};
+use skylight_idl::folder::Problem;
 use skylight_idl::source::Source;
 
 /// How many errors of one file are shown (E4).
@@ -47,6 +48,28 @@ impl Report {
             more => format!("{more} more errors are in this file"),
         };
         self.show_without_place(&message, Some(source.name().as_ref()), None);
+    }
+
+    /// Problems with files, in the order in which they were found.
+    pub(crate) fn show_problem(&mut self, problem: &Problem) {
+        match problem {
+            Problem::InFile { file, errors } => self.show_all(errors, file),
+            Problem::Whole {
+                message,
+                path,
+                help,
+            } => self.show_without_place(message, path.as_deref(), help.as_deref()),
+        }
+    }
+
+    /// The value, or nothing after its problems were shown.
+    pub(crate) fn ok<T>(&mut self, result: Result<T, Vec<Problem>>) -> Option<T> {
+        let show = |problems: Vec<Problem>| {
+            problems
+                .iter()
+                .for_each(|problem| self.show_problem(problem));
+        };
+        result.map_err(show).ok()
     }
 
     /// An error of a whole file or folder.
