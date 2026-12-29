@@ -92,11 +92,32 @@ impl Header {
 
 /// A port or memory that comes with a message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Descriptor {
+pub enum Descriptor {
     /// The name of a port.
     Port(u32),
-    /// The address of memory.
-    Memory(u64),
+    /// Memory that is not in the message itself.
+    Memory {
+        /// Where it is in the process that sent it.
+        address: u64,
+        /// How many bytes it has.
+        size: u32,
+    },
+}
+
+impl Descriptor {
+    /// The first descriptor in these bytes, and what is behind it. `None` if they end before it does.
+    pub(super) fn read(bytes: &[u8]) -> Option<(Self, &[u8])> {
+        let (port, behind_port) = RawPort::ref_from_prefix(bytes).ok()?;
+        if port.kind == PORT {
+            return Some((Self::Port(port.name.get()), behind_port));
+        }
+        let (memory, behind) = RawMemory::ref_from_prefix(bytes).ok()?;
+        let memory = Self::Memory {
+            address: memory.address.get(),
+            size: memory.size.get(),
+        };
+        Some((memory, behind))
+    }
 }
 
 /// The number of descriptors that a message says it has, if its header says that it has some. `None` if it ends before that.
@@ -113,23 +134,11 @@ pub(crate) fn descriptors(message: &[u8]) -> Option<Vec<Descriptor>> {
     let (body, mut rest) = RawBody::ref_from_prefix(message).ok()?;
     let mut found = Vec::new();
     for _ in 0..body.descriptor_count.get() {
-        let (port, behind_port) = RawPort::ref_from_prefix(rest).ok()?;
-        if port.kind == PORT {
-            found.push(Descriptor::Port(port.name.get()));
-            rest = behind_port;
-        } else {
-            let (memory, behind) = RawMemory::ref_from_prefix(rest).ok()?;
-            found.push(Descriptor::Memory(memory.address.get()));
-            rest = behind;
-        }
+        let (descriptor, behind) = Descriptor::read(rest)?;
+        found.push(descriptor);
+        rest = behind;
     }
     Some(found)
-}
-
-/// The size in a descriptor of memory. `None` if it ends too early.
-pub(crate) fn memory_size(descriptor: &[u8]) -> Option<u32> {
-    let (raw, _) = RawMemory::ref_from_prefix(descriptor).ok()?;
-    Some(raw.size.get())
 }
 
 #[cfg(test)]
@@ -157,9 +166,12 @@ mod tests {
         };
         assert_eq!(Header::read(&message), Some(header));
         assert_eq!(descriptor_count(&message), Some(2));
-        let wanted = vec![Descriptor::Port(4), Descriptor::Memory(0x6_0000_0005)];
+        let memory = Descriptor::Memory {
+            address: 0x6_0000_0005,
+            size: 16,
+        };
+        let wanted = vec![Descriptor::Port(4), memory];
         assert_eq!(descriptors(&message), Some(wanted));
-        assert_eq!(memory_size(&message[40..]), Some(16));
     }
 
     #[test]
@@ -171,7 +183,6 @@ mod tests {
             assert_eq!(descriptor_count(short).is_some(), end >= 28, "{end}");
             assert_eq!(descriptors(short), None, "{end}");
         }
-        assert_eq!(memory_size(&message[41..]), None);
         // Without the bit there are none, whatever follows the header.
         let mut simple = message;
         simple[3] = 0;

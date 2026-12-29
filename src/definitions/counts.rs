@@ -8,8 +8,9 @@ use toml::value::Datetime;
 
 use super::Definitions;
 use super::status::{Status, by_status};
+use crate::ast::{ErrorStatus, List, Routine};
 use crate::value::Value;
-use crate::words::BlockWord;
+use crate::words::{AttributeWord, BlockWord};
 
 /// One or more runs that are counted together.
 #[derive(Clone, Debug, Deserialize)]
@@ -150,6 +151,21 @@ impl Definitions {
                 let (_, refused) = all.find(|(own, _)| *own.get_ref() == status)?;
                 (*refused > 0).then_some((recording, *refused))
             })
+    }
+
+    /// How many requests got this error, by recording. If several errors of the routine have the same code, the number is with the
+    /// one that has `in_recordings`, and all others get nothing.
+    pub fn refused_with<'d>(
+        &'d self,
+        routine: &'d Routine,
+        error: &ErrorStatus,
+    ) -> impl Iterator<Item = (&'d str, u64)> {
+        let has_code = |other: &&ErrorStatus| other.code.value == error.code.value;
+        let all = routine.errors().into_iter().flat_map(List::values);
+        let is_the_one = error.front.attributes.has(AttributeWord::InRecordings)
+            || all.filter(has_code).count() == 1;
+        let refused = self.refused(&routine.name.value, Status(error.code.value));
+        refused.filter(move |_| is_the_one)
     }
 
     /// The sizes that the messages had, from the smallest to the largest, if they can vary.

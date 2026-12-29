@@ -109,6 +109,27 @@ pub enum Members<'a> {
     Fields(Vec<StructField<'a>>),
 }
 
+/// What an item is on the wire, for a reader. As a text it is `u32`, `f64[4]` or `12 bytes`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnWire {
+    /// One number.
+    One(NumberType),
+    /// So many numbers of one kind.
+    Several(NumberType, u64),
+    /// A struct of this size with several kinds of numbers.
+    Bytes(u64),
+}
+
+impl std::fmt::Display for OnWire {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::One(number) => number.fmt(f),
+            Self::Several(number, count) => write!(f, "{number}[{count}]"),
+            Self::Bytes(size) => write!(f, "{size} bytes"),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Laid<'a> {
     members: Members<'a>,
@@ -282,21 +303,20 @@ impl<'a> Types<'a> {
         }
     }
 
-    /// A type in words, for a reader: `u32`, `f64[4]`, or the size of a struct with several kinds of numbers.
+    /// A type as numbers, for a reader.
     ///
     /// # Errors
     ///
     /// As for [`members`](Self::members).
-    pub fn on_wire(&self, ty: ItemType<'_>) -> Result<String, Misfit> {
-        let several = |number: NumberType, count: u64| format!("{number}[{count}]");
+    pub fn on_wire(&self, ty: ItemType<'_>) -> Result<OnWire, Misfit> {
         Ok(match self.members(ty)? {
-            Members::Numbers(number, 1) => number.to_string(),
-            Members::Numbers(number, count) => several(number, count),
+            Members::Numbers(number, 1) => OnWire::One(number),
+            Members::Numbers(number, count) => OnWire::Several(number, count),
             Members::Fields(_) => {
                 let size = self.item_size(ty)?;
                 match self.only_number(ty) {
-                    Some(number) => several(number, size / number_size(number)),
-                    None => format!("{size} bytes"),
+                    Some(number) => OnWire::Several(number, size / number_size(number)),
+                    None => OnWire::Bytes(size),
                 }
             }
         })

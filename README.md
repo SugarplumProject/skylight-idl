@@ -20,7 +20,34 @@ A path is a file, or a folder that is searched for `.sky` files. `-` is standard
 
 Errors go to standard error, and the exit status is 1 if there are any. Of each file, the first 20 errors are shown, and how many more there are. `NO_COLOR` turns the colors off.
 
-The crate is also a library: `parser` reads a file into the types of `ast`, `checks` finds what is wrong with it, and `formatter` writes it again. `definitions` holds all files together, `layout` says where each field is, and `decode` reads bytes with that. `json` and `export` are only for the time until the programs that read JSON are gone ([SugarplumProject/sugarplum#225](https://github.com/SugarplumProject/sugarplum/issues/225)).
+## The library
+
+A Rust program can read the definitions without the JSON. The program itself is behind the feature `cli`, which is on by default, so leave it out:
+
+```toml
+[dependencies]
+skylight-idl = { git = "https://github.com/SugarplumProject/skylight-idl", rev = "…", default-features = false }
+```
+
+```rust
+use skylight_idl::definitions::Way;
+use skylight_idl::folder::load;
+use skylight_idl::layout::Layouts;
+
+let loaded = load("definitions".as_ref(), None)?; // or everything that is wrong with the files
+let layouts = Layouts::new(&loaded.definitions);
+for (name, document) in &loaded.definitions.routines {
+    let message = layouts.message(&document.content.routine, Way::Request)?;
+    …
+}
+```
+
+- `folder` reads a folder with its table and says which files that were, for a build script. It checks each file alone, and `checks::check_all` compares them.
+- `parser` reads one file into the types of `ast`, `checks` finds what is wrong with it, and `formatter` writes it again.
+- `definitions` holds all files together. It also says what was seen in all recordings (`Definitions::seen`).
+- `layout` says where each field is, and `decode` reads bytes with that.
+
+`json` and `export` are only for the time until the programs that read JSON are gone ([SugarplumProject/sugarplum#225](https://github.com/SugarplumProject/sugarplum/issues/225)).
 
 ## Checks
 

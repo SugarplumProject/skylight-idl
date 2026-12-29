@@ -9,9 +9,10 @@ mod vectors;
 
 pub use formats::{FormatPiece, examples, read_format};
 pub use message::{Piece, decode};
+pub use raw::Descriptor;
 pub use vectors::{Call, ReadMessage, read_vector};
 
 pub(crate) use formats::first_layout;
 pub(crate) use numbers::{read_numbers, read_u32};
-pub(crate) use raw::{Header, descriptor_count, descriptors, memory_size};
+pub(crate) use raw::{Header, descriptor_count, descriptors};
 pub(crate) use vectors::names_port;

@@ -1,7 +1,6 @@
 //! The command line tool: checks, formats and converts definitions.
 
-mod folder;
-mod inputs;
+mod input;
 mod replace;
 mod report;
 
@@ -10,19 +9,18 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use folder::{RECORDINGS, find_recordings, has_everything, load};
-use inputs::{Input, Inputs};
+use input::{Input, find, read_one};
 use replace::replace;
 use report::Report;
 use serde::Serialize;
 use serde_json::ser::PrettyFormatter;
 use skylight_idl::ast::{Content, File};
-use skylight_idl::checks::{check, check_all};
+use skylight_idl::checks::{VERSION_FILE, check_all};
 use skylight_idl::diagnostic::Diagnostic;
 use skylight_idl::export::{Problem, export};
+use skylight_idl::folder::{Loaded, RECORDINGS, has_everything, load, without_recordings};
 use skylight_idl::formatter::format;
 use skylight_idl::json;
-use skylight_idl::parser::parse;
 use skylight_idl::source::{Source, Span};
 
 /// Reads the definitions of the SkyLight protocol.
@@ -99,33 +97,15 @@ fn main() -> anyhow::Result<ExitCode> {
     })
 }
 
-/// Reads a file and checks it alone. If it has an error, that is reported.
-fn read_one(input: &Input, report: &mut Report) -> Option<(Source, File)> {
-    let source = input.read(report)?;
-    let file = match parse(&source) {
-        Ok(file) => file,
-        Err(error) => {
-            report.show(&error, &source);
-            return None;
-        }
-    };
-    let errors = check(&file, input.file_name());
-    report.show_all(&errors, &source);
-    errors.is_empty().then_some((source, file))
-}
-
 /// Reads and checks each file, and gives those without an error to `each`.
 fn read_all(
     paths: &[PathBuf],
     report: &mut Report,
     mut each: impl FnMut(&mut Report, &Input, &Source, &File) -> anyhow::Result<()>,
 ) -> anyhow::Result<()> {
-    let Some(inputs) = Inputs::find(paths, report) else {
-        return Ok(());
-    };
-    for input in inputs.all() {
-        if let Some((source, file)) = read_one(input, report) {
-            each(report, input, &source, &file)?;
+    for input in find(paths, report) {
+        if let Some((source, file)) = read_one(&input, report) {
+            each(report, &input, &source, &file)?;
         }
     }
     Ok(())
@@ -138,7 +118,10 @@ fn check_paths(paths: &[PathBuf], table: Option<&Path>, report: &mut Report) -> 
         paths.iter().cloned().partition(|path| has_everything(path));
     let before = report.errors();
     for path in &others {
-        find_recordings(path, report);
+        if path.join(VERSION_FILE).is_file() {
+            let help = "to check files alone, name them or a folder below this one";
+            report.show_problem(&without_recordings(path).with_help(help));
+        }
     }
     if folders.is_empty() && report.errors() == before && table.is_some() {
         let message = format!("a table is only for a folder with a `{RECORDINGS}`");
@@ -156,7 +139,10 @@ fn check_paths(paths: &[PathBuf], table: Option<&Path>, report: &mut Report) -> 
         }
     }
     for folder in folders {
-        let Some((definitions, table)) = load(&folder, table, report) else {
+        let Some(Loaded {
+            definitions, table, ..
+        }) = report.ok(load(&folder, table))
+        else {
             continue;
         };
         let mut output = std::io::stdout().lock();
@@ -182,7 +168,10 @@ fn check_paths(paths: &[PathBuf], table: Option<&Path>, report: &mut Report) -> 
 
 /// Writes everything as JSON, or nothing after an error.
 fn write_export(folder: &Path, table: Option<&Path>, report: &mut Report) -> anyhow::Result<()> {
-    let Some((definitions, table)) = load(folder, table, report) else {
+    let Some(Loaded {
+        definitions, table, ..
+    }) = report.ok(load(folder, table))
+    else {
         return Ok(());
     };
     match export(&definitions, &table) {

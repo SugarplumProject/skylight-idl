@@ -3,12 +3,14 @@
 
 mod block;
 mod message;
+mod string;
 mod types;
 
 pub use block::{Block, BlockField, BlockPart, Place};
 pub(crate) use message::written;
 pub use message::{Length, Message, Part, PartField, Role, Varying};
-pub use types::{ItemType, Items, Members, StructField, Types, number_size};
+pub use string::StringWord;
+pub use types::{ItemType, Items, Members, OnWire, StructField, Types, number_size};
 
 use std::collections::BTreeMap;
 

@@ -2,6 +2,7 @@
 
 use super::numbers::{padded_length, read_items};
 use super::property_list::{self, PROPERTY_LIST};
+use super::raw::Descriptor;
 use crate::definitions::Bytes;
 use crate::known::{REGION, region_text};
 use crate::layout::{ItemType, Items, Length, Message, Misfit, Part, Role, Types};
@@ -15,6 +16,8 @@ pub struct Piece<'d> {
     pub data: &'d [u8],
     /// What they say. For memory it is what is in it, and not what the descriptor says.
     pub value: Option<Value>,
+    /// What the descriptor of a port or of memory says.
+    pub descriptor: Option<Descriptor>,
 }
 
 /// The offset of a part and its length, in a message with these pieces in front of it.
@@ -99,7 +102,15 @@ pub fn decode<'d>(
             },
             _ => None,
         };
-        pieces.push(Piece { data: own, value });
+        let descriptor = match part.role {
+            Role::Port | Role::Memory => Descriptor::read(own).map(|(descriptor, _)| descriptor),
+            _ => None,
+        };
+        pieces.push(Piece {
+            data: own,
+            value,
+            descriptor,
+        });
     }
     if end != data.len() {
         let message = format!("the fields end at {end}, the message at {}", data.len());

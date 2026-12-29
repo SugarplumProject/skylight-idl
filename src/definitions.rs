@@ -5,11 +5,13 @@
 //! each with the name of its file.
 
 mod counts;
+mod seen;
 mod status;
 mod table;
 mod vectors;
 
 pub use counts::{Recording, RoutineCounts, Seen, Way};
+pub use seen::{AllSeen, SeenValues};
 pub use status::Status;
 pub use table::{Row, Table};
 pub use vectors::{Bytes, Origin, Vector};

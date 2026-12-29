@@ -7,10 +7,24 @@ license = "MPL-2.0"
 repository = "https://github.com/SugarplumProject/skylight-idl"
 publish = false
 
+[features]
+default = ["cli"]
+# The program. The library needs nothing of it.
+cli = ["dep:anyhow", "dep:clap"]
+
+[[bin]]
+name = "skylight-idl"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "command_line"
+required-features = ["cli"]
+
 [dependencies]
 annotate-snippets = "0.12.18"
-anyhow = "1.0.105"
-clap = { version = "4.6.10", features = ["derive"] }
+anyhow = { version = "1.0.105", optional = true }
+clap = { version = "4.6.10", features = ["derive"], optional = true }
 indexmap = { version = "2.15.0", features = ["serde"] }
 plist = { version = "1.11.0", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }

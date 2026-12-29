@@ -133,7 +133,11 @@ impl<'a> Exporter<'a> {
         let items = field.ty().map(Items::of).transpose()?.flatten();
         let ty = items.map(|items| items.ty);
         if let Some(ty) = ty.filter(|ty| !self.layouts.types.is_bytes(*ty)) {
-            put(&mut table, "wire", self.layouts.types.on_wire(ty)?);
+            put(
+                &mut table,
+                "wire",
+                self.layouts.types.on_wire(ty)?.to_string(),
+            );
         }
         table.extend(self.texts(&data, ty));
         if field.written.values.is_some() {

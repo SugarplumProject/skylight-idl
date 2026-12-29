@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Checker;
 use crate::ast::{Answer, FieldType, Routine};
 use crate::decode::{
-    Call, Header, ReadMessage, descriptor_count, descriptors, memory_size, names_port, read_vector,
+    Call, Descriptor, Header, ReadMessage, descriptor_count, descriptors, names_port, read_vector,
 };
 use crate::definitions::{Bytes, Origin, Vector, Way};
 use crate::diagnostic::Diagnostic;
@@ -139,7 +139,10 @@ impl<'a> Checker<'a> {
         }
         let mut sizes = BTreeMap::new();
         for ((part, piece), Bytes(data)) in regions.iter().zip(given) {
-            let size = memory_size(piece.data).unwrap_or_default();
+            let size = match piece.descriptor {
+                Some(Descriptor::Memory { size, .. }) => size,
+                Some(Descriptor::Port(_)) | None => 0,
+            };
             let items = part.field.and_then(|field| field.items());
             sizes.insert(part.name.as_str(), (size, items));
             let is_cut = vector.cut == Some(true) && data.len() < size as usize;

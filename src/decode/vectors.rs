@@ -78,7 +78,7 @@ pub fn read_vector<'a>(
 pub(crate) fn names_port(message: &[u8]) -> bool {
     let is_name = |descriptor| match descriptor {
         Descriptor::Port(name) => name != 0,
-        Descriptor::Memory(address) => address != 0,
+        Descriptor::Memory { address, .. } => address != 0,
     };
     Header::read(message).is_some_and(|header| header.ports != [0, 0])
         || descriptors(message).is_some_and(|all| all.into_iter().any(is_name))
