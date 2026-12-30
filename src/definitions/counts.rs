@@ -48,7 +48,7 @@ pub struct RoutineCounts {
 }
 
 /// The values of one field: each of them, or only how many they are.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Seen {
     /// Each value, and how many samples have it.
@@ -202,7 +202,7 @@ impl Definitions {
                 more => format!(" and {more} more"),
             };
             (!missing.is_empty()).then(|| {
-                format!("not counted in `{recording}`: {some}{more}. `verify --write` does it")
+                format!("not counted in `{recording}`: {some}{more}. `skylight-idl count` does it")
             })
         })
     }

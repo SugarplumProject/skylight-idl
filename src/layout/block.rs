@@ -1,8 +1,9 @@
 //! The places of the fields in one `layout` of a format.
 
 use super::{Items, Layouts, Misfit, limited, limited_integer};
-use crate::ast::{self, Field, FieldType};
+use crate::ast::{self, Field, FieldType, NoneValue};
 use crate::diagnostic::Diagnostic;
+use crate::rust_names;
 
 /// A field of a layout. One with only a key has the rest from the format with the fields of an event.
 #[derive(Clone, Copy, Debug)]
@@ -26,6 +27,13 @@ impl<'a> BlockField<'a> {
     pub fn ty(self) -> Option<&'a FieldType> {
         let there = self.event.and_then(|field| field.ty.as_ref());
         self.written.ty.as_ref().or(there)
+    }
+
+    /// The value that means that there is none, if that is written.
+    #[must_use]
+    pub fn none(self) -> Option<&'a NoneValue> {
+        let none = |field: &'a Field| field.front.attributes.none();
+        none(self.written).or_else(|| self.event.and_then(none))
     }
 
     /// Whether the number is shown in hexadecimal, if that is written.
@@ -77,6 +85,16 @@ impl<'a> Layouts<'a> {
         BlockField { written, event }
     }
 
+    /// Whether the values of a field of a format are easier to read in hexadecimal.
+    #[must_use]
+    pub fn is_block_hex(&self, field: BlockField<'a>) -> bool {
+        let of_type = || {
+            let items = Items::of(field.ty()?).ok()??;
+            self.types.is_hex(&items.ty)
+        };
+        field.hex().or_else(of_type).unwrap_or(false)
+    }
+
     /// Lays out one layout of a format. A field is behind the one in front of it, or at its `offset` with a gap before it. `size`
     /// is that of a page, which can end with a gap.
     ///
@@ -119,7 +137,7 @@ impl<'a> Layouts<'a> {
         let name = |place: Option<i128>| {
             let of_place = || {
                 let place = place.map_or_else(|| "later".to_owned(), |place| place.to_string());
-                format!("unknown_{place}")
+                rust_names::nameless(place)
             };
             field.name().map_or_else(of_place, str::to_owned)
         };
@@ -145,7 +163,9 @@ impl<'a> Layouts<'a> {
             ))
         })?;
         let items = Items::of(ty)?;
-        let fixed = items.filter(|items| !items.is_list && !self.types.is_bytes(items.ty));
+        let fixed = items
+            .as_ref()
+            .filter(|items| !items.is_list && !self.types.is_bytes(&items.ty));
         let size = fixed.map(|items| self.types.size(items)).transpose()?;
         let place = if let Some(key) = &written.key {
             parts.push(BlockPart {

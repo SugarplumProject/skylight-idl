@@ -26,23 +26,29 @@ const BLOCKS: &[BlockWord] = &[
     BlockWord::Unknowns,
 ];
 
-/// `kind Name: wire { … }`.
+/// Those of a unit, which does not come and go.
+const UNIT_BLOCKS: &[BlockWord] = &[BlockWord::Facts, BlockWord::Rules, BlockWord::Unknowns];
+
+/// `kind Name<T>: wire { … }`.
 pub(super) fn definition(input: &mut Tokens<'_>, front: Front, kind: TypeKind) -> Parsed<Type> {
     let at = choice::<TypeKind>(input)?.1;
     Place::Type.check(&front, at)?;
     apple_together(&front.attributes, at)?;
     let name = name(input, Form::Upper, "the name of a type")?;
-    if GenericType::from_word(&name.value).is_some() {
-        let message = format!("no definition can have the name `{}`", name.value);
-        let error = Diagnostic::error(name.span, message);
-        return Err(stop(
-            error.help("it is a type that is part of the language"),
-        ));
-    }
-    let wire = if kind == TypeKind::Struct {
+    not_built_in(&name, "definition")?;
+    let parameter = parameter(input, kind, &name)?;
+    let without_wire = match kind {
+        TypeKind::Struct => Some("it follows from the fields".to_owned()),
+        TypeKind::Unit => Some(format!(
+            "each use says its number, such as `{}<{}>`",
+            name.value,
+            NumberType::F32
+        )),
+        _ => None,
+    };
+    let wire = if let Some(why) = without_wire {
         if is_symbol(peek(input), Symbol::Colon) {
-            let message =
-                format!("a {kind} has no type behind its name: it follows from the fields");
+            let message = format!("a {kind} has no type behind its name: {why}");
             return error(peek(input).span, message);
         }
         None
@@ -55,9 +61,46 @@ pub(super) fn definition(input: &mut Tokens<'_>, front: Front, kind: TypeKind) -
         front,
         kind,
         name,
+        parameter,
         wire,
         members,
     })
+}
+
+/// The name is not one of the types that are part of the language. `what` is what has the name.
+fn not_built_in(name: &Name, what: &str) -> Parsed<()> {
+    if GenericType::from_word(&name.value).is_none() {
+        return Ok(());
+    }
+    let message = format!("no {what} can have the name `{}`", name.value);
+    let error = Diagnostic::error(name.span, message);
+    Err(stop(
+        error.help("it is a type that is part of the language"),
+    ))
+}
+
+/// `<T>` behind the name of a struct or a blob (Y9, Y10).
+fn parameter(input: &mut Tokens<'_>, kind: TypeKind, of: &Name) -> Parsed<Option<Name>> {
+    comment_before(input, Symbol::Less)?;
+    let Some(open) = eat(input, Symbol::Less) else {
+        return Ok(None);
+    };
+    if !matches!(kind, TypeKind::Struct | TypeKind::Blob) {
+        let message = format!(
+            "{} has no parameter: only a `{}` and a `{}` can have one",
+            a_kind(kind),
+            TypeKind::Struct,
+            TypeKind::Blob
+        );
+        return error(open, message);
+    }
+    let parameter = name(input, Form::Upper, "the name of a parameter")?;
+    not_built_in(&parameter, "parameter")?;
+    if parameter.value == of.value {
+        return error(parameter.span, "the parameter has the name of its type");
+    }
+    expect(input, Symbol::Greater)?;
+    Ok(Some(parameter))
 }
 
 /// `u32`, `[u8; 16]` or `[i32]` (Y1).
@@ -91,8 +134,12 @@ fn member(input: &mut Tokens<'_>, kind: TypeKind) -> Parsed<(TypeMember, Kind)> 
     // A field can have the name of a block, so the brace decides (L12).
     let is_block = matches!(peek(input).kind, TokenKind::Word(word) if BlockWord::from_word(word).is_some())
         && second(input).is_some_and(|token| is_symbol(token, Symbol::OpenBrace));
-    if is_block || kind == TypeKind::Blob {
-        let (word, at) = block_word(input, &a_kind(kind), BLOCKS)?;
+    if is_block || matches!(kind, TypeKind::Blob | TypeKind::Unit) {
+        let blocks = match kind {
+            TypeKind::Unit => UNIT_BLOCKS,
+            _ => BLOCKS,
+        };
+        let (word, at) = block_word(input, &a_kind(kind), blocks)?;
         let block = if word == BlockWord::Lifetime {
             TypeMember::Lifetime(at, lifetime(input, front, at)?)
         } else {

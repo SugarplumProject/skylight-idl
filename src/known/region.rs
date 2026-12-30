@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::REGION;
 use crate::decode::FormatPiece;
-use crate::layout::{Layouts, Misfit};
+use crate::layout::{Layouts, Misfit, Place};
 use crate::value::Value;
 
 /// The rectangles of a region in words, up to this many.
@@ -81,10 +81,10 @@ fn in_words(rectangles: &[Rectangle]) -> String {
 }
 
 /// Each word, under the name that it has in the layouts of the definition.
-pub(super) fn read<'d>(
-    layouts: &Layouts<'_>,
+pub(super) fn read<'a, 'd>(
+    layouts: &Layouts<'a>,
     data: &'d [u8],
-) -> Result<Vec<FormatPiece<'d>>, Misfit> {
+) -> Result<Vec<FormatPiece<'a, 'd>>, Misfit> {
     let values = words(data).filter(|values| !values.is_empty() && region_text(data).is_some());
     let values = values.ok_or_else(|| Misfit("this is no region".to_owned()))?;
 
@@ -115,14 +115,16 @@ pub(super) fn read<'d>(
     names.push("end");
 
     let (bytes, _) = data.as_chunks::<4>();
-    let pieces = names.iter().zip(values).zip(bytes);
+    let offsets = (0..).step_by(4);
+    let pieces = names.iter().zip(values).zip(bytes).zip(offsets);
     pieces
-        .map(|((name, value), data)| {
-            if !fields.contains_key(*name) {
-                return Err(Misfit(format!("no field `{name}`")));
-            }
+        .map(|(((name, value), data), offset)| {
+            let part = fields.get(*name);
+            let part = part.ok_or_else(|| Misfit(format!("no field `{name}`")))?;
             Ok(FormatPiece {
                 name: (*name).to_owned(),
+                place: Place::Offset(Some(offset)),
+                field: part.field,
                 data,
                 value: Some(Value::Integer(value.into())),
             })

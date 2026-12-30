@@ -1,0 +1,54 @@
+# What was seen in the recording `one`. Written by `skylight-idl count`: do not edit.
+# `values` has each value and the number of samples with it. A field with more than 8 has only their number, `distinct`.
+
+[DrawArea]
+samples = 1
+sizes = [52]
+
+[DrawArea.request]
+shape = { values = [["empty", 1]] }
+scale = { values = [[0.44, 1]] }
+
+[GetBoard]
+samples = 0
+
+[GetEvents]
+samples = 1
+
+[GetName]
+samples = 3
+reply_sizes = [56]
+refused = { 1000 = 1 }
+
+[GetName.reply]
+name_offset = { values = [[0, 1]] }
+name = { values = [["ab", 1]] }
+tags = { values = [[0x800, 1]] }
+
+[GetPoints]
+samples = 1
+
+[GetPoints.request]
+unknown_40 = { values = [[[0, 0], 1]] }
+
+[GetPoints.reply]
+count = { values = [[2, 1]] }
+
+[GetThing]
+samples = 2
+
+[GetThing.reply]
+mode = { values = [[1, 2]] }
+
+[SetArea]
+samples = 1
+
+[SetName]
+samples = 2
+sizes = [68]
+
+[SetName.request]
+key_offset = { values = [[0, 2]] }
+
+[SetThings]
+samples = 0

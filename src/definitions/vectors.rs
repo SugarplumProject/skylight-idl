@@ -6,8 +6,7 @@ use toml::Spanned;
 
 use super::counts::Way;
 use super::status::Status;
-use crate::old_words::{OldWord, old_evidence};
-use crate::words::{Evidence, Word, any_of};
+use crate::words::{Evidence, Word};
 
 /// A whole file.
 #[derive(Deserialize)]
@@ -132,11 +131,9 @@ impl<'de> Deserialize<'de> for Bytes {
 
 fn evidence<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Evidence>, D::Error> {
     let word = String::deserialize(deserializer)?;
-    let evidence = old_evidence(&word).ok_or_else(|| {
-        let words = Evidence::ALL
-            .iter()
-            .map(|evidence| format!("`{}`", evidence.old_word()));
-        D::Error::custom(format!("no evidence `{word}`: it is {}", any_of(words)))
+    let evidence = Evidence::from_word(&word).ok_or_else(|| {
+        let choice = Evidence::choice();
+        D::Error::custom(format!("no evidence `{word}`: it is {choice}"))
     })?;
     Ok(Some(evidence))
 }

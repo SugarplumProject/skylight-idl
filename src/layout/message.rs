@@ -6,7 +6,8 @@ use super::{ItemType, Items, Layouts, Misfit, limited, limited_integer, padded};
 use crate::ast::{Answer, Field, FieldType, List, Routine};
 use crate::definitions::Way;
 use crate::diagnostic::Diagnostic;
-use crate::words::{AttributeWord, GenericType, NumberType, PlainType};
+use crate::rust_names;
+use crate::words::{AttributeWord, GenericType, NumberType, PlainType, TypeKind};
 
 /// What a part of a message is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -197,6 +198,37 @@ impl<'a> Layouts<'a> {
         Ok(Some(builder.finish()))
     }
 
+    /// Whether the values of a field are worth writing down, and may be. A text could name a person or a file, so it is written
+    /// only where a definition says so.
+    #[must_use]
+    pub fn is_counted(&self, role: Role, field: PartField<'_>) -> bool {
+        let (Some(field), Some(items)) = (field.written(), field.items()) else {
+            // A string's offset word is counted, and its length is not.
+            return matches!(field, PartField::TextOffset(_));
+        };
+        if role == Role::Port || matches!(field.ty, Some(FieldType::SizeOf(_))) {
+            return false;
+        }
+        let definition = self.types.definition(&items.ty);
+        let of_type = definition.and_then(|definition| definition.front.attributes.tally());
+        let is_plain = !matches!(items.ty, ItemType::Plain(PlainType::Str | PlainType::Bytes))
+            && !definition.is_some_and(|definition| {
+                matches!(definition.kind, TypeKind::Blob | TypeKind::Struct)
+            });
+        let of_field = field.front.attributes.tally();
+        of_field.or(of_type).unwrap_or(is_plain)
+    }
+
+    /// Whether the values of a field of a message are easier to read in hexadecimal.
+    #[must_use]
+    pub fn is_hex(&self, field: PartField<'_>) -> bool {
+        let of_field = field
+            .written()
+            .and_then(|field| field.front.attributes.hex());
+        let of_type = || self.types.is_hex(&field.items()?.ty);
+        of_field.or_else(of_type).unwrap_or(false)
+    }
+
     /// Adds a field of the body.
     fn add(
         &self,
@@ -227,13 +259,13 @@ impl<'a> Layouts<'a> {
             let length = builder.text_numbers(field, name, all)?;
             return builder.varying(field, Role::Text, Count { part: length, max }, 1);
         }
-        let (role, each, word) = if self.types.is_bytes(items.ty) {
+        let (role, each, word) = if self.types.is_bytes(&items.ty) {
             (Role::Bytes, 1, GenericType::SizeOf)
         } else if items.is_list {
-            let each = self.types.item_size(items.ty)?;
+            let each = self.types.item_size(&items.ty)?;
             (Role::List, each, GenericType::CountOf)
         } else {
-            let size = self.types.size(items)?;
+            let size = self.types.size(&items)?;
             let count = match &field.ty {
                 Some(FieldType::SizeOf(of)) => Some((GenericType::SizeOf, of)),
                 Some(FieldType::CountOf(of)) => Some((GenericType::CountOf, of)),
@@ -302,7 +334,7 @@ impl<'a> Builder<'a> {
 
     fn name_of(&self, field: &Field) -> String {
         let name = field.name.as_ref().map(|name| name.value.clone());
-        name.unwrap_or_else(|| format!("unknown_{}", self.at))
+        name.unwrap_or_else(|| rust_names::nameless(self.at))
     }
 
     /// A field of a fixed size, and the padding behind it.

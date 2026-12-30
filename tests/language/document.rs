@@ -39,7 +39,7 @@ fn section_12_each_error_is_the_one_in_the_document() {
         "\nThe checks of **C2**",
     );
     let blocks = blocks(part);
-    assert_eq!(blocks.len(), 24);
+    assert_eq!(blocks.len(), 34);
     for pair in blocks.chunks(2) {
         let [("rust", file), ("text", error)] = pair else {
             panic!("a file and then its error: {pair:?}");
@@ -56,7 +56,7 @@ fn section_12_each_error_is_the_one_in_the_document() {
 fn e1_the_errors_are_shown_as_in_the_document() {
     let document = document();
     let part = part(&document, "\n**E1**", "\n**E2**");
-    let field = "#[recorded] x: f32,";
+    let field = "#[recorded] x: Points<f32>,";
     for ((_, shown), piece) in blocks(part).into_iter().zip([
         format!("#[recorded] thing: ThingId\n{field}"),
         format!("#[recorded] thing: ThingId,\n{field}\n{field}"),
@@ -111,7 +111,7 @@ fn the_code_in_the_document_is_formatted() {
 #[test]
 fn the_examples_are_right_and_formatted() {
     let examples = examples();
-    assert_eq!(examples.len(), 22);
+    assert_eq!(examples.len(), 24);
     for (name, text) in examples {
         let file = parsed(&text);
         assert_eq!(

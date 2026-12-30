@@ -3,5 +3,6 @@
 mod everything;
 mod folder;
 mod reading;
+mod recordings;
 mod reporting;
 mod writing;

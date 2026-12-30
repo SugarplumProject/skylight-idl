@@ -118,12 +118,12 @@ fn l5_a_comment_in_the_middle_of_a_declaration() {
     check(&[
         (
             Layout,
-            "#[binary] a: u32 // A.\n{ /// A.\n#[binary] 1 },",
+            "#[binary] a: Pid // A.\n{ /// A.\n#[binary] 1 },",
             &[wanted("3:26").as_str()],
         ),
         (
             Layout,
-            "#[binary] a: u32 = 3 // A.\n// B.\n{ /// A.\n#[binary] 1 },",
+            "#[binary] a: Pid = 3 // A.\n// B.\n{ /// A.\n#[binary] 1 },",
             &[wanted("3:30").as_str()],
         ),
         (
@@ -157,8 +157,8 @@ routine MoveThing = 1 on session -> none { // Of the facts.
     // Of the request.
     request { // Of a.
       /// The first.
-      #[binary] a: u32, // Of a too.
-      #[binary] b: u32 // Of b.
+      #[binary] a: Pid, // Of a too.
+      #[binary] b: Pid // Of b.
       // The end of the request.
     }
 
@@ -175,8 +175,8 @@ routine MoveThing = 1 on session -> none {
     request {
         // Of a.
         /// The first.
-        #[binary] a: u32, // Of a too.
-        #[binary] b: u32, // Of b.
+        #[binary] a: Pid, // Of a too.
+        #[binary] b: Pid, // Of b.
         // The end of the request.
     }
 
@@ -210,13 +210,13 @@ fn f15_a_comment_behind_a_long_declaration_is_behind_its_last_line() {
 #[test]
 fn f2_a_comment_is_never_broken_and_does_not_count() {
     let comment = format!("// {}", "word ".repeat(40).trim_end());
-    let text = Request.file(&format!("{comment}\n#[binary] a: u32, {comment}"));
+    let text = Request.file(&format!("{comment}\n#[binary] a: Pid, {comment}"));
     assert_eq!(formatted(&text), text);
 }
 
 #[test]
 fn a_comment_can_be_anything() {
-    let text = Request.file("// \" { #[ `[ /* é 漢 \\\n#[binary] a: u32,\n//\n");
+    let text = Request.file("// \" { #[ `[ /* é 漢 \\\n#[binary] a: Pid,\n//\n");
     assert_eq!(formatted(&text), text.replace("//\n\n", "//\n"));
     // A comment is no text, so this field has none.
     assert!(said(&text).contains("text: None"));

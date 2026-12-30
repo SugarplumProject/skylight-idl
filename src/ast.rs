@@ -14,9 +14,9 @@ mod texts;
 mod types;
 
 pub use access::Common;
-pub use attributes::{Attribute, Attributes, Bits, Front, Spanned};
+pub use attributes::{Attribute, Attributes, Bits, Front, NoneValue, Spanned};
 pub use common::{CommonBlock, Condition, Fact, Level, Literal, Path, Property, Rule};
-pub use fields::{Element, Field, FieldType, FieldValue, PortKind, Shape, TypeName};
+pub use fields::{Argument, Element, Field, FieldType, FieldValue, PortKind, Shape, TypeName};
 pub use formats::{Format, FormatBlock, Layout, Page, PortPath, Senders};
 pub use routine::{Answer, ErrorStatus, Routine, RoutineBlock};
 pub use types::{Lifetime, Type, TypeMember, Value, ValueNumber, Wire, WireItem};
@@ -136,7 +136,7 @@ pub struct Integer {
 pub struct Float {
     /// The number.
     pub value: f64,
-    /// How it is written, which is also how JSON writes it.
+    /// How it is written.
     pub spelling: String,
     /// Where it is.
     pub span: Span,

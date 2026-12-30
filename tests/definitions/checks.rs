@@ -14,7 +14,7 @@ fn the_layout_is_compared_with_the_table() {
     broken(
         GET_THING,
         "thing: ThingId",
-        "thing: u64",
+        "thing: Tags",
         "the request is 40 bytes at least",
     );
     broken(
@@ -92,7 +92,7 @@ fn unknown_keys() {
         SET_NAME,
         "SizeOf<value>",
         "LengthOf<value>",
-        "SetName.sky: expected `,` or `}`, found `<`",
+        "SetName.sky: no type `value`: the name of a type starts with a capital letter",
     );
 }
 
@@ -382,7 +382,9 @@ fn a_routine_without_counts_is_only_noted() {
     assert_eq!(set.problems(), [""; 0]);
     assert_eq!(
         notes(&set),
-        ["not counted in `one`: DrawArea, SetArea, GetBoard and 6 more. `verify --write` does it"]
+        [
+            "not counted in `one`: DrawArea, SetArea, GetBoard and 6 more. `skylight-idl count` does it"
+        ]
     );
 }
 
@@ -403,7 +405,7 @@ fn fields() {
     broken(
         SET_NAME,
         "SizeOf<value>",
-        "u32",
+        "ThingId",
         "one field has to have the size of this memory",
     );
     broken(
@@ -531,11 +533,16 @@ fn types() {
     );
     broken(
         "types/Point.sky",
-        "y: i32",
-        "y: Region",
+        "#[recorded, plain] y: i32",
+        "#[recorded] y: Region",
         "`Region` is a `blob`, whose size varies",
     );
-    broken("types/Point.sky", "y: i32", "y: Mood", "no type `Mood`");
+    broken(
+        "types/Point.sky",
+        ", plain] y: i32",
+        "] y: Mood",
+        "no type `Mood`",
+    );
     broken(
         "types/Point.sky",
         "y: i32",

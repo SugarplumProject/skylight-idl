@@ -1,6 +1,6 @@
 /// What a thing can do.
 #[binary, hex]
-#[apple = "CGThingTags", source = community, found_in = "CGSThing.h"]
+#[apple = "CGThing<Tags>", source = community, found_in = "CGS&Thing.h"]
 flags Tags: u64 {
     /// It stays.
     #[header, apple = "kCGStay"] STICKY = 1 << 11,

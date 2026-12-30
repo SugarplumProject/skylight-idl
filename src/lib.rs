@@ -5,8 +5,8 @@
 //!
 //! One file is read by [`parser`] and checked by [`checks::check`]. All files together are [`definitions::Definitions`], which
 //! [`folder::load`] reads from a disk:
-//! [`checks::check_all`] checks them, [`layout`] says where each field is, [`decode`] reads bytes, and [`export`] writes it all.
-//! Three formats are known by name, which `known` says more about.
+//! [`checks::check_all`] checks them, [`layout`] says where each field is, and [`decode`] reads bytes.
+//! [`recordings`] counts what recordings have, and compares it. Three formats are known by name, which `known` says more about.
 //!
 //! ```
 //! use skylight_idl::source::Source;
@@ -22,19 +22,21 @@
 //! ```
 
 pub mod ast;
+#[cfg(feature = "book")]
+pub mod book;
 pub mod checks;
 pub mod decode;
 pub mod definitions;
 pub mod diagnostic;
-pub mod export;
 pub mod folder;
 pub mod formatter;
-pub mod json;
 mod known;
 pub mod layout;
 mod lexer;
-mod old_words;
 pub mod parser;
+mod pieces;
+pub mod recordings;
+pub mod rust_names;
 pub mod source;
 pub mod value;
 pub mod words;

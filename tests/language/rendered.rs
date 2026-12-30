@@ -49,20 +49,36 @@ error: `0x1` is there twice
 }
 
 #[test]
+fn a_number_without_a_type() {
+    assert_eq!(
+        rendered(Request, "#[binary] duration: f32,"),
+        "\
+error: a number needs a type that says what it is
+ --> things/MoveThing.sky:4:19
+  |
+4 |         #[binary] duration: f32,
+  |                   ^^^^^^^^
+  |
+help: name its type, such as `Seconds<f32>` or `Bool<u8>`, or write `#[plain]` for a plain number and `unknown` if it is not known what it is
+"
+    );
+}
+
+#[test]
 fn a_place_far_away_leaves_the_lines_between_out() {
     let fields: String = ('a'..='h')
-        .map(|name| format!("#[recorded] {name}: u32,\n"))
+        .map(|name| format!("#[recorded] {name}: Pid,\n"))
         .collect();
     assert_eq!(
-        rendered(Request, &format!("{fields}#[recorded] a: u32,")),
+        rendered(Request, &format!("{fields}#[recorded] a: Pid,")),
         "\
 error: `a` is there twice
   --> things/MoveThing.sky:12:21
    |
- 4 |         #[recorded] a: u32,
+ 4 |         #[recorded] a: Pid,
    |                     - the first one
 ...
-12 |         #[recorded] a: u32,
+12 |         #[recorded] a: Pid,
    |                     ^ the second one
    |
 help: use `_` for a field that has no name
@@ -89,15 +105,15 @@ error: a field has only one of a key, `offset` and `bits`
 #[test]
 fn an_attribute_in_the_wrong_place() {
     assert_eq!(
-        rendered(Request, "/// Where it goes.\n#[binary, offset = 4] x: f32,"),
+        rendered(Request, "/// Where it goes.\n#[binary, offset = 4] x: Pid,"),
         "\
 error: a message field has no `offset`
  --> things/MoveThing.sky:5:19
   |
-5 |         #[binary, offset = 4] x: f32,
+5 |         #[binary, offset = 4] x: Pid,
   |                   ^^^^^^^^^^
   |
-help: a message field can have `unknown`, `ignored`, `hex`, `tally`, `max` or `note`
+help: a message field can have `unknown`, `ignored`, `plain`, `hex`, `tally`, `max`, `none` or `note`
 "
     );
 }
@@ -159,7 +175,7 @@ error: expected `}`, found the end of the file
 #[test]
 fn a_routine_that_says_two_things() {
     let text =
-        "/// A.\nroutine MoveThing = 1 on session -> status {\n    reply { #[binary] x: f32 }\n}";
+        "/// A.\nroutine MoveThing = 1 on session -> status {\n    reply { #[binary] x: Pid }\n}";
     assert_eq!(
         rendered(File, text),
         "\
@@ -168,7 +184,7 @@ error: say what comes back in one way: a `reply` block, `-> status` or `-> none`
   |
 2 | routine MoveThing = 1 on session -> status {
   |         ^^^^^^^^^                   ------ `status` says one thing
-3 |     reply { #[binary] x: f32 }
+3 |     reply { #[binary] x: Pid }
   |     ----- and `reply` another one
 "
     );
@@ -176,14 +192,14 @@ error: say what comes back in one way: a `reply` block, `-> status` or `-> none`
 
 #[test]
 fn an_error_without_a_place() {
-    let help = Some("write `syntax 1;` in it");
+    let help = Some("write `syntax 2;` in it");
     assert_eq!(
         render_without_place("no `syntax.sky` here", Some("things"), help, Color::Off),
         "\
 error: no `syntax.sky` here
 --> things
  |
-help: write `syntax 1;` in it
+help: write `syntax 2;` in it
 "
     );
 }

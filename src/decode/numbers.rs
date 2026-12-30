@@ -68,7 +68,12 @@ pub(crate) fn read_numbers(
     values.collect::<Option<_>>().map(Value::List)
 }
 
-fn read_item(types: &Types<'_>, ty: ItemType<'_>, big_endian: bool, data: &[u8]) -> Option<Value> {
+fn read_item<'a>(
+    types: &Types<'a>,
+    ty: &ItemType<'a>,
+    big_endian: bool,
+    data: &[u8],
+) -> Option<Value> {
     match types.members(ty).ok()? {
         Members::Numbers(NumberType::U8, UUID_BYTES) => {
             let bytes = data.first_chunk()?;
@@ -79,7 +84,7 @@ fn read_item(types: &Types<'_>, ty: ItemType<'_>, big_endian: bool, data: &[u8])
         Members::Fields(fields) => {
             let values = fields.iter().map(|field| {
                 let own = data.get(usize::try_from(field.at).ok()?..)?;
-                read_items(types, field.items, own)
+                read_items(types, &field.items, own)
             });
             values.collect::<Option<_>>().map(Value::List)
         }
@@ -88,8 +93,9 @@ fn read_item(types: &Types<'_>, ty: ItemType<'_>, big_endian: bool, data: &[u8])
 
 /// What a field says that starts with these bytes: a number, a list for several or for a struct, or a UUID as a text. For a list
 /// it is all items for which there are enough bytes. `None` if the bytes are too few.
-pub(crate) fn read_items(types: &Types<'_>, items: Items<'_>, data: &[u8]) -> Option<Value> {
+pub(crate) fn read_items<'a>(types: &Types<'a>, items: &Items<'a>, data: &[u8]) -> Option<Value> {
     let Items { ty, big_endian, .. } = items;
+    let big_endian = *big_endian;
     if items.times == 1 && !items.is_list {
         return read_item(types, ty, big_endian, data);
     }

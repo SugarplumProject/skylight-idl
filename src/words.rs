@@ -121,6 +121,8 @@ words! {
         Flags = "flags",
         /// A number that counts or measures.
         Quantity = "quantity",
+        /// What a number is measured in. Each use says which number that is.
+        Unit = "unit",
         /// Several fields.
         Struct = "struct",
         /// Bytes with a layout of their own.
@@ -159,6 +161,8 @@ words! {
         Unknown = "unknown",
         /// The text says what nobody reads.
         Ignored = "ignored",
+        /// The number is no more than a number, so it has no type.
+        Plain = "plain",
         /// The recordings have this error.
         InRecordings = "in_recordings",
         /// The number is shown in hexadecimal.
@@ -167,6 +171,8 @@ words! {
         Tally = "tally",
         /// The largest value.
         Max = "max",
+        /// The value that means that there is none.
+        None = "none",
         /// The offset.
         Offset = "offset",
         /// The first and the last bit.
@@ -181,12 +187,22 @@ words! {
         Source = "source",
         /// The place of Apple's name.
         FoundIn = "found_in",
-        /// Which events have the field.
+        /// The function that sends the message.
+        Client = "client",
+        /// Which events have the field, or the fields.
         Events = "events",
         /// Which values were seen.
         Seen = "seen",
         /// Something else to know.
         Note = "note",
+    }
+
+    /// The smallest or the largest value of a number, in place of the value itself.
+    Limit {
+        /// The smallest one.
+        Min = "min",
+        /// The largest one.
+        Max = "max",
     }
 
     /// Where Apple's name for a type comes from.
@@ -243,6 +259,8 @@ words! {
         Semaphore = "Semaphore",
         /// A big-endian number.
         Be = "Be",
+        /// A yes or no.
+        Bool = "Bool",
     }
 
     /// The right that comes with a port (T3).
@@ -335,6 +353,7 @@ mod tests {
         check::<FormatKind>();
         check::<Evidence>();
         check::<AttributeWord>();
+        check::<Limit>();
         check::<NameSource>();
         check::<NumberType>();
         check::<PlainType>();

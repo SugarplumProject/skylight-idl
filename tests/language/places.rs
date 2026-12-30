@@ -34,7 +34,7 @@ const FRONTS: &[Row] = {
             ("", "routine MoveThing = 1 on session -> none;"),
             Needed,
             Optional,
-            &[],
+            &[Client],
         ),
         (
             Place::File,
@@ -52,6 +52,13 @@ const FRONTS: &[Row] = {
         ),
         (
             Place::File,
+            ("", "unit Points;"),
+            Needed,
+            Needed,
+            &[Hex, Tally, Apple, Source, FoundIn],
+        ),
+        (
+            Place::File,
             ("", "record Thing from server;"),
             Optional,
             Optional,
@@ -59,28 +66,28 @@ const FRONTS: &[Row] = {
         ),
         (
             Place::Request,
-            ("", "a: u32,"),
+            ("", "a: Pid,"),
             Optional,
             Needed,
-            &[Unknown, Ignored, Hex, Tally, Max, Note],
+            &[Unknown, Ignored, Plain, Hex, Tally, Max, None, Note],
         ),
         (
             Place::Struct,
-            ("", "a: u32,"),
+            ("", "a: Pid,"),
             Optional,
             Needed,
-            &[Unknown, Hex],
+            &[Unknown, Plain, Hex, None],
         ),
         (
             Place::Layout,
-            ("", "a: u32,"),
+            ("", "a: Pid,"),
             Optional,
             Needed,
-            &[Unknown, Hex, Offset, Bits, Events, Seen, Note],
+            &[Unknown, Plain, Hex, None, Offset, Bits, Events, Seen, Note],
         ),
         (
             Place::Layout,
-            ("#[binary] a: u32 { ", "1 },"),
+            ("#[binary] a: Pid { ", "1 },"),
             Needed,
             Needed,
             &[],
@@ -125,15 +132,15 @@ const FRONTS: &[Row] = {
         ),
         (
             Place::Record,
-            ("", "layout \"A\" { #[binary] a: u32 }"),
+            ("", "layout \"A\" { #[binary] a: Pid }"),
             Optional,
             Never,
-            &[Folded],
+            &[Folded, Events],
         ),
         // The other blocks, and what has nothing in front of it but comments.
         (
             Place::Routine,
-            ("", "request { #[binary] a: u32 }"),
+            ("", "request { #[binary] a: Pid }"),
             Never,
             Never,
             &[],
@@ -193,10 +200,12 @@ const fn written(word: AttributeWord) -> &'static str {
     match word {
         Unknown => "unknown",
         Ignored => "ignored",
+        Plain => "plain",
         InRecordings => "in_recordings",
         Hex => "hex",
         Tally => "tally",
         Max => "max = 1",
+        None => "none = 1",
         Offset => "offset = 1",
         Bits => "bits(0..=1)",
         OurSize => "our_size",
@@ -204,6 +213,7 @@ const fn written(word: AttributeWord) -> &'static str {
         Apple => "apple = \"A\"",
         Source => "source = header",
         FoundIn => "found_in = \"A\"",
+        Client => "client = \"A\"",
         Events => "events = \"A\"",
         Seen => "seen = \"A\"",
         Note => "note = \"A\"",
@@ -262,15 +272,15 @@ fn a3_and_a6_what_stands_in_front_of_what() {
 /// A block as it is written.
 const fn block(word: BlockWord) -> &'static str {
     match word {
-        Request => "request { #[binary] a: u32 }",
-        Reply => "reply { #[binary] a: u32 }",
+        Request => "request { #[binary] a: Pid }",
+        Reply => "reply { #[binary] a: Pid }",
         Errors => "errors { /// A.\n#[binary] 1 }",
         Facts => "facts { #[binary] \"A.\" }",
         Rules => "rules { /// A.\n#[binary] server may a { \"A.\" } }",
         Unknowns => "unknowns { \"A.\" }",
         Lifetime => "#[binary] lifetime { made_by: \"A.\" }",
         Page => "#[binary] page { port: MoveThing.a }",
-        Layout => "layout \"A\" { #[binary] a: u32 }",
+        Layout => "layout \"A\" { #[binary] a: Pid }",
         Examples => "examples { \"A\" }",
     }
 }
@@ -280,12 +290,13 @@ fn which_blocks_are_in_what() {
     let of_type: &[BlockWord] = &[Lifetime, Facts, Rules, Unknowns];
     let of_format: &[BlockWord] = &[Layout, Examples, Facts, Rules, Unknowns];
     let routine = "/// A.\nroutine MoveThing = 1 on session";
-    let rows: [(&str, &[BlockWord]); 9] = [
+    let rows: [(&str, &[BlockWord]); 10] = [
         (routine, &[Request, Reply, Errors, Facts, Rules, Unknowns]),
         ("/// A.\n#[binary]\nstruct Frame", of_type),
         ("/// A.\n#[binary]\nid ThingId: u32", of_type),
         ("/// A.\n#[binary]\nflags Tags: u32", of_type),
         ("/// A.\n#[binary]\nblob Data: bplist00", of_type),
+        ("/// A.\n#[binary]\nunit Points", &[Facts, Rules, Unknowns]),
         ("message Thing from server", of_format),
         ("record Thing from server", of_format),
         ("encoding Thing from server", of_format),

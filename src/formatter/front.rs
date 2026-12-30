@@ -2,7 +2,7 @@
 
 use super::fill::Line;
 use super::writer::Writer;
-use crate::ast::{Attribute, Attributes, Bits, Front, Integer};
+use crate::ast::{Attribute, Attributes, Bits, Front, Integer, NoneValue};
 
 /// A number with small hexadecimal digits (F16).
 pub(super) fn number(number: &Integer) -> String {
@@ -27,6 +27,7 @@ impl Parts {
             match attribute {
                 Attribute::Unknown
                 | Attribute::Ignored
+                | Attribute::Plain
                 | Attribute::InRecordings
                 | Attribute::OurSize
                 | Attribute::Folded
@@ -35,8 +36,13 @@ impl Parts {
                 Attribute::Hex(false) | Attribute::Tally(false) => {
                     short.push(format!("{word} = false"));
                 }
-                Attribute::Max(value) | Attribute::Offset(value) => {
+                Attribute::Max(value)
+                | Attribute::None(NoneValue::Integer(value))
+                | Attribute::Offset(value) => {
                     short.push(format!("{word} = {}", number(value)));
+                }
+                Attribute::None(NoneValue::Limit(limit)) => {
+                    short.push(format!("{word} = {limit}"));
                 }
                 Attribute::Bits(Bits { first, last }) => {
                     short.push(format!("{word}({}..={})", number(first), number(last)));
@@ -51,6 +57,7 @@ impl Parts {
                     long.push(line.plain(format!(", {word} = ")).text(&text.value));
                 }
                 Attribute::Apple(text)
+                | Attribute::Client(text)
                 | Attribute::Events(text)
                 | Attribute::Seen(text)
                 | Attribute::Note(text) => {

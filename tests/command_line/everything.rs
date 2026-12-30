@@ -1,4 +1,4 @@
-//! `check` and `export` with a folder of all definitions. The folder is the one in `tests/data`.
+//! `check` and `fmt` with a folder of all definitions. The folder is the one in `tests/data`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,7 @@ fn files(folder: &Path) -> Vec<PathBuf> {
 }
 
 /// A copy of the folder with the definitions and the table.
-fn copy(name: &str) -> Folder {
+pub(crate) fn copy(name: &str) -> Folder {
     let texts: Vec<_> = files(Path::new(DATA))
         .into_iter()
         .map(|path| {
@@ -43,7 +43,7 @@ fn copy(name: &str) -> Folder {
 impl Folder {
     /// Puts another text in one place of a file.
     #[track_caller]
-    fn replace(&self, path: &str, old: &str, new: &str) {
+    pub(crate) fn replace(&self, path: &str, old: &str, new: &str) {
         let text = self.read(path);
         assert!(text.contains(old), "{old:?} is not in {path}");
         fs::write(self.0.join(path), text.replacen(old, new, 1)).expect("the file");
@@ -69,18 +69,11 @@ fn what_was_not_counted_is_noted() {
         "[SetArea]\nsamples = 1\n",
         "",
     );
-    let note = "note: not counted in `one`: SetArea. `verify --write` does it\n";
+    let note = "note: not counted in `one`: SetArea. `skylight-idl count` does it\n";
     assert_eq!(
         folder.run(&["check", "definitions"], ""),
         done(&format!("{note}{FINE}"))
     );
-    let (is_fine, output, errors) = folder.run(&["export", "definitions"], "");
-    assert!(is_fine && errors.is_empty());
-    assert!(
-        output.starts_with("{\n \"format\": 7,\n \"build\": \"made-up\",\n"),
-        "{output}"
-    );
-    assert!(output.ends_with("\n}\n"));
 }
 
 #[test]
@@ -90,26 +83,24 @@ fn the_errors_of_all_files_are_shown() {
     folder.replace("definitions/types/Mode.sky", "ON = 1", "ON = x");
     folder.replace("definitions/vectors/GetThing.toml", "title", "titel");
     folder.replace("made-up.tsv", "msgh_id", "id");
-    for command in ["check", "export"] {
-        let (is_fine, output, errors) = folder.run(&[command, "definitions"], "");
-        assert!(!is_fine);
-        assert_eq!(output, "");
-        let places: Vec<_> = short(&errors)
-            .into_iter()
-            .filter(|line| line.starts_with("-->"))
-            .map(|line| line.split(':').next().unwrap_or_default().to_owned())
-            .collect();
-        assert_eq!(
-            places,
-            [
-                "--> made-up.tsv",
-                "--> definitions/recordings.toml",
-                "--> definitions/types/Mode.sky",
-                "--> definitions/vectors/GetThing.toml",
-            ],
-            "{errors}"
-        );
-    }
+    let (is_fine, output, errors) = folder.run(&["check", "definitions"], "");
+    assert!(!is_fine);
+    assert_eq!(output, "");
+    let places: Vec<_> = short(&errors)
+        .into_iter()
+        .filter(|line| line.starts_with("-->"))
+        .map(|line| line.split(':').next().unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(
+        places,
+        [
+            "--> made-up.tsv",
+            "--> definitions/recordings.toml",
+            "--> definitions/types/Mode.sky",
+            "--> definitions/vectors/GetThing.toml",
+        ],
+        "{errors}"
+    );
 }
 
 #[test]
@@ -118,7 +109,7 @@ fn a_problem_between_files_points_at_its_place() {
     folder.replace(
         "definitions/routines/things/GetThing.sky",
         "thing: ThingId",
-        "thing: u64",
+        "thing: Tags",
     );
     folder.replace("definitions/counts/one.toml", "[[1, 2]]", "[[3, 2]]");
     let (is_fine, output, errors) = folder.run(&["check", "definitions"], "");
@@ -141,19 +132,15 @@ fn a_problem_between_files_points_at_its_place() {
 fn the_table_is_the_only_one_or_named() {
     let folder = copy("table");
     fs::write(folder.0.join("other.tsv"), folder.read("made-up.tsv")).expect("a new file");
-    for command in ["check", "export"] {
-        let (is_fine, output, errors) = folder.run(&[command, "definitions"], "");
-        assert!(!is_fine);
-        assert_eq!(output, "");
-        assert!(
-            errors.starts_with("error: more than one `.tsv` file with the table is beside"),
-            "{errors}"
-        );
-    }
+    let (is_fine, output, errors) = folder.run(&["check", "definitions"], "");
+    assert!(!is_fine);
+    assert_eq!(output, "");
+    assert!(
+        errors.starts_with("error: more than one `.tsv` file with the table is beside"),
+        "{errors}"
+    );
     let arguments = ["check", "definitions", "--table", "other.tsv"];
     assert_eq!(folder.run(&arguments, ""), done(FINE));
-    let (_, output, _) = folder.run(&["export", "--table", "other.tsv", "definitions"], "");
-    assert!(output.contains("\"build\": \"other\""));
 
     for table in ["made-up.tsv", "other.tsv"] {
         fs::remove_file(folder.0.join(table)).expect("the table");
@@ -169,7 +156,7 @@ fn the_table_is_the_only_one_or_named() {
 }
 
 #[test]
-fn only_all_definitions_have_a_table_and_an_export() {
+fn only_all_definitions_have_a_table() {
     let folder = copy("not_all");
     let (is_fine, _, errors) = folder.run(
         &["check", "definitions/types", "--table", "made-up.tsv"],
@@ -180,22 +167,12 @@ fn only_all_definitions_have_a_table_and_an_export() {
         errors.contains("a table is only for a folder with a `recordings.toml`"),
         "{errors}"
     );
-    let (is_fine, output, errors) = folder.run(&["export", "definitions/types"], "");
-    assert!(!is_fine);
-    assert_eq!(output, "");
-    assert!(
-        errors.contains("no `recordings.toml` in this folder"),
-        "{errors}"
-    );
 }
 
 #[test]
 fn nothing_else_reads_the_toml_files() {
     let folder = copy("toml_files");
     fs::write(folder.0.join("definitions/recordings.toml"), "no TOML").expect("the file");
-    let (is_fine, output, errors) = folder.run(&["json", "definitions"], "");
-    assert!(is_fine, "{errors}");
-    assert!(!output.contains("Two runs."));
     assert_eq!(folder.run(&["fmt", "--check", "definitions"], ""), done(""));
 }
 
@@ -208,7 +185,6 @@ fn the_top_folder_is_never_checked_by_halves() {
         &["check", "definitions"][..],
         &["check", "definitions/types", "definitions"],
         &["check", "definitions", "--table", "made-up.tsv"],
-        &["export", "definitions"],
     ] {
         let (is_fine, output, errors) = folder.run(arguments, "");
         assert!(!is_fine && output.is_empty(), "{output}");
@@ -242,14 +218,12 @@ fn a_toml_file_in_a_wrong_folder_is_an_error() {
         fs::write(full, "").expect("a new file");
         wanted.extend([message, format!("--> {path}")]);
     }
-    for command in ["check", "export"] {
-        let (is_fine, output, errors) = folder.run(&[command, "definitions"], "");
-        assert!(!is_fine && output.is_empty(), "{output}");
-        let mut found = short(&errors);
-        // The files of one folder are in the order of their names.
-        found[..4].rotate_left(2);
-        assert_eq!(found, wanted, "{errors}");
-    }
+    let (is_fine, output, errors) = folder.run(&["check", "definitions"], "");
+    assert!(!is_fine && output.is_empty(), "{output}");
+    let mut found = short(&errors);
+    // The files of one folder are in the order of their names.
+    found[..4].rotate_left(2);
+    assert_eq!(found, wanted, "{errors}");
 }
 
 #[test]

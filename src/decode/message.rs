@@ -5,7 +5,7 @@ use super::property_list::{self, PROPERTY_LIST};
 use super::raw::Descriptor;
 use crate::definitions::Bytes;
 use crate::known::{REGION, region_text};
-use crate::layout::{ItemType, Items, Length, Message, Misfit, Part, Role, Types};
+use crate::layout::{Items, Length, Message, Misfit, Part, Role, Types};
 use crate::value::Value;
 use crate::words::NumberType;
 
@@ -47,24 +47,24 @@ fn place(part: &Part<'_>, pieces: &[Piece<'_>]) -> Option<(usize, usize)> {
 /// # Errors
 ///
 /// If the message ends too early or too late, or if its memory has no property list where there should be one.
-pub fn decode<'d>(
-    types: &Types<'_>,
-    message: &Message<'_>,
+pub fn decode<'a, 'd>(
+    types: &Types<'a>,
+    message: &Message<'a>,
     data: &'d [u8],
     memory: &[Bytes],
 ) -> Result<Vec<Piece<'d>>, Misfit> {
     /// What out-of-line memory holds, if it is short enough to say it.
-    fn memory_value(
-        types: &Types<'_>,
-        items: Items<'_>,
+    fn memory_value<'a>(
+        types: &Types<'a>,
+        items: &Items<'a>,
         data: &[u8],
     ) -> Result<Option<Value>, Misfit> {
         if items.is_list {
             return Ok(read_items(types, items, data));
         }
-        let text = match items.ty {
-            ItemType::Named(REGION) => region_text(data),
-            ItemType::Named(PROPERTY_LIST) if !data.is_empty() => property_list::text(data)?,
+        let text = match items.ty.name() {
+            Some(REGION) => region_text(data),
+            Some(PROPERTY_LIST) if !data.is_empty() => property_list::text(data)?,
             _ => None,
         };
         Ok(text.map(Value::Text))
@@ -81,14 +81,14 @@ pub fn decode<'d>(
         let own =
             found.ok_or_else(|| Misfit(format!("the message ends before `{}` does", part.name)))?;
         let items = part.field.and_then(|field| field.items());
-        let value = match (part.role, items) {
+        let value = match (part.role, &items) {
             (Role::Number | Role::List, Some(items)) => read_items(types, items, own),
-            (Role::Status, _) => read_items(types, Items::one(NumberType::I32), own),
+            (Role::Status, _) => read_items(types, &Items::one(NumberType::I32), own),
             (Role::Text, _) => {
                 let text = own.split(|byte| *byte == 0).next().unwrap_or_default();
                 Some(Value::Text(String::from_utf8_lossy(text).into_owned()))
             }
-            (Role::Bytes, Some(items)) if items.ty == ItemType::Named(REGION) => {
+            (Role::Bytes, Some(items)) if items.ty.name() == Some(REGION) => {
                 let length = match part.length {
                     Length::Varies(varying) => pieces[varying.count].value.as_ref(),
                     Length::Fixed(_) => None,

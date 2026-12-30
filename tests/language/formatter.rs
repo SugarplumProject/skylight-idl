@@ -26,7 +26,33 @@ fn f1_spaces_and_lines() {
         formatted(text),
         "/// A.\n#[binary]\nid ThingId: [u8; 16] {\n    #[binary] A = \"1\",\n}\n"
     );
-    assert_eq!(formatted("syntax\n1\n;"), "syntax 1;\n");
+    assert_eq!(formatted("syntax\n2\n;"), "syntax 2;\n");
+}
+
+#[test]
+fn f1_types_with_an_argument() {
+    check(&[
+        (
+            Request,
+            "#[binary] a : Rect < Points\n< f32 > > , #[binary] b: Memory<[ Pid <u32>]>, #[binary] c: [Bool < u8 >;2],",
+            "#[binary] a: Rect<Points<f32>>,\n#[binary] b: Memory<[Pid<u32>]>,\n#[binary] c: [Bool<u8>; 2],",
+        ),
+        (
+            File,
+            "/// A.\n#[binary] struct Point < T > { #[binary] x : T }",
+            "/// A.\n#[binary]\nstruct Point<T> {\n    #[binary] x: T,\n}",
+        ),
+        (
+            File,
+            "/// A.\n#[binary] blob Region < U > : [ i32 ] ;",
+            "/// A.\n#[binary]\nblob Region<U>: [i32];",
+        ),
+        (
+            File,
+            "/// A.\n#[binary] unit Points ;",
+            "/// A.\n#[binary]\nunit Points;",
+        ),
+    ]);
 }
 
 #[test]
@@ -34,8 +60,8 @@ fn f3_commas() {
     check(&[
         (
             Request,
-            "#[binary] a: u32, #[binary] b: u32",
-            "#[binary] a: u32,\n#[binary] b: u32,",
+            "#[binary] a: Pid, #[binary] b: Pid",
+            "#[binary] a: Pid,\n#[binary] b: Pid,",
         ),
         (
             Facts,
@@ -56,20 +82,20 @@ fn f4_empty_lines_of_the_author() {
         // Several become one, and those next to a brace go.
         (
             Request,
-            "\n\n#[binary] a: u32,\n\n\n\n#[binary] b: u32,\n#[binary] c: u32,\n\n",
-            "#[binary] a: u32,\n\n#[binary] b: u32,\n#[binary] c: u32,",
+            "\n\n#[binary] a: Pid,\n\n\n\n#[binary] b: Pid,\n#[binary] c: Pid,\n\n",
+            "#[binary] a: Pid,\n\n#[binary] b: Pid,\n#[binary] c: Pid,",
         ),
         // Around comments.
         (
             Request,
-            "\n// A.\n\n#[binary] a: u32,\n\n// B.\n\n\n// C.\n#[binary] b: u32,\n\n// The end.\n\n// The end.\n\n",
-            "// A.\n\n#[binary] a: u32,\n\n// B.\n\n// C.\n#[binary] b: u32,\n\n// The end.\n\n// The end.",
+            "\n// A.\n\n#[binary] a: Pid,\n\n// B.\n\n\n// C.\n#[binary] b: Pid,\n\n// The end.\n\n// The end.\n\n",
+            "// A.\n\n#[binary] a: Pid,\n\n// B.\n\n// C.\n#[binary] b: Pid,\n\n// The end.\n\n// The end.",
         ),
         // Behind a block, a declaration and a comment, at the end of the braces. Nothing is added there.
         (
             Struct,
-            "#[binary] a: u32, // A.\n\n// The end.\n",
-            "#[binary] a: u32, // A.\n\n// The end.",
+            "#[binary] a: Pid, // A.\n\n// The end.\n",
+            "#[binary] a: Pid, // A.\n\n// The end.",
         ),
         (
             Routine,
@@ -106,14 +132,14 @@ fn f4_empty_lines_of_the_author() {
         // None in a declaration.
         (
             Request,
-            "/// A.\n\n#[binary]\n\n#[max = 3]\n\na\n\n: u32,",
-            "/// A.\n#[binary, max = 3] a: u32,",
+            "/// A.\n\n#[binary]\n\n#[max = 3]\n\na\n\n: Pid,",
+            "/// A.\n#[binary, max = 3] a: Pid,",
         ),
         // One between blocks, and between the declarations and the blocks of a type.
         (
             Struct,
-            "#[binary] a: u32,\n#[binary] b: u32,\nfacts { #[binary] \"A.\" }\n\n\nunknowns { \"B.\" }",
-            "#[binary] a: u32,\n#[binary] b: u32,\n\nfacts {\n    #[binary] \"A.\",\n}\n\nunknowns {\n    \"B.\",\n}",
+            "#[binary] a: Pid,\n#[binary] b: Pid,\nfacts { #[binary] \"A.\" }\n\n\nunknowns { \"B.\" }",
+            "#[binary] a: Pid,\n#[binary] b: Pid,\n\nfacts {\n    #[binary] \"A.\",\n}\n\nunknowns {\n    \"B.\",\n}",
         ),
         // One between rules, and it is above the comment.
         (
@@ -129,8 +155,8 @@ fn f5_the_order_of_blocks_and_properties() {
     check(&[
         (
             Routine,
-            "unknowns { \"U.\" } facts { #[binary] \"F.\" } errors { /// E.\n#[binary] 1 } request { #[binary] a: u32 }",
-            "request {\n    #[binary] a: u32,\n}\n\nerrors {\n    /// E.\n    #[binary] 1,\n}\n\nfacts {\n    \
+            "unknowns { \"U.\" } facts { #[binary] \"F.\" } errors { /// E.\n#[binary] 1 } request { #[binary] a: Pid }",
+            "request {\n    #[binary] a: Pid,\n}\n\nerrors {\n    /// E.\n    #[binary] 1,\n}\n\nfacts {\n    \
              #[binary] \"F.\",\n}\n\nunknowns {\n    \"U.\",\n}",
         ),
         (
@@ -142,15 +168,15 @@ fn f5_the_order_of_blocks_and_properties() {
         ),
         (
             Shmem,
-            "examples { \"E\" } layout \"B\" { #[binary] a: u32 } layout \"A\" { #[binary] a: u32 }\n\
+            "examples { \"E\" } layout \"B\" { #[binary] a: Pid } layout \"A\" { #[binary] a: Pid }\n\
              #[binary]\n#[our_size]\npage { access: read, size: 0x1, port: GetThing.page }",
             "#[binary, our_size]\npage { port: GetThing.page, size: 0x1, access: read }\n\nlayout \"B\" {\n    \
-             #[binary] a: u32,\n}\n\nlayout \"A\" {\n    #[binary] a: u32,\n}\n\nexamples {\n    \"E\",\n}",
+             #[binary] a: Pid,\n}\n\nlayout \"A\" {\n    #[binary] a: Pid,\n}\n\nexamples {\n    \"E\",\n}",
         ),
         (
             Request,
-            "#[binary, note = \"N.\", max = 1, tally, hex, unknown] a: u32",
-            "#[binary, unknown, hex, tally, max = 1, note = \"N.\"] a: u32,",
+            "#[binary, note = \"N.\", max = 1, tally, hex, unknown] a: Pid",
+            "#[binary, unknown, hex, tally, max = 1, note = \"N.\"] a: Pid,",
         ),
     ]);
 }
@@ -159,7 +185,7 @@ fn f5_the_order_of_blocks_and_properties() {
 fn f6_a_text_is_filled_again() {
     // The line has 8 spaces, `/// ` and so 88 characters more.
     let full = format!("/// {} {}", long(80), long(7));
-    let text = |text: &str| Request.file(&format!("{text}\n#[binary] a: u32,"));
+    let text = |text: &str| Request.file(&format!("{text}\n#[binary] a: Pid,"));
     assert_eq!(formatted(&text(&full)), text(&full));
     assert_eq!(
         formatted(&text(&format!("{full}x\n/// y"))),
@@ -220,35 +246,40 @@ fn f7_a_text_in_quotation_marks_is_filled_again() {
 
 #[test]
 fn f8_attributes_that_do_not_fit() {
-    let fits = format!("#[binary, unknown, note = \"{}\"] a: u32,", long(55));
+    let fits = format!("#[binary, unknown, note = \"{}\"] a: Pid,", long(55));
     let note = long(56);
     check(&[
         (Layout, &fits, &fits),
         (
             Layout,
-            &format!("#[binary, unknown, seen = \"0\", note = \"{note}\"] a: u32,"),
-            &format!("#[binary, unknown]\n#[seen = \"0\"]\n#[note = \"{note}\"]\na: u32,"),
+            &format!("#[binary, unknown, seen = \"0\", note = \"{note}\"] a: Pid,"),
+            &format!("#[binary, unknown]\n#[seen = \"0\"]\n#[note = \"{note}\"]\na: Pid,"),
+        ),
+        (
+            Request,
+            "#[binary, note = \"0\", none = 0xFFFF, max = 3, plain] a: Pid,",
+            "#[binary, plain, max = 3, none = 0xffff, note = \"0\"] a: Pid,",
         ),
         // The brace counts too.
         (
             Layout,
             &format!(
-                "#[binary, note = \"{}\"] a: u32 {{ /// A.\n#[binary] 1 }}",
+                "#[binary, note = \"{}\"] a: Pid {{ /// A.\n#[binary] 1 }}",
                 long(63)
             ),
             &format!(
-                "#[binary, note = \"{}\"] a: u32 {{\n    /// A.\n    #[binary] 1,\n}},",
+                "#[binary, note = \"{}\"] a: Pid {{\n    /// A.\n    #[binary] 1,\n}},",
                 long(63)
             ),
         ),
         (
             Layout,
             &format!(
-                "#[binary, note = \"{}\"] a: u32 {{ /// A.\n#[binary] 1 }}",
+                "#[binary, note = \"{}\"] a: Pid {{ /// A.\n#[binary] 1 }}",
                 long(64)
             ),
             &format!(
-                "#[binary]\n#[note = \"{}\"]\na: u32 {{\n    /// A.\n    #[binary] 1,\n}},",
+                "#[binary]\n#[note = \"{}\"]\na: Pid {{\n    /// A.\n    #[binary] 1,\n}},",
                 long(64)
             ),
         ),
@@ -269,9 +300,19 @@ fn f9_attributes_of_items_and_blocks_are_above() {
             "/// A.\n#[inferred]\nroutine MoveThing = 0xab on service, session -> #[binary] none;",
         ),
         (
+            File,
+            "/// A.\n#[inferred] #[client = \"SLSMoveThing\"] routine MoveThing = 1 on session -> none;",
+            "/// A.\n#[inferred]\n#[client = \"SLSMoveThing\"]\nroutine MoveThing = 1 on session -> none;",
+        ),
+        (
             Record,
-            "/// A.\n#[folded] layout \"A\" { #[binary] a: u32 }",
-            "/// A.\n#[folded]\nlayout \"A\" {\n    #[binary] a: u32,\n}",
+            "#[events = \"keys\", folded] layout \"A\" { #[binary] a: Pid }",
+            "#[folded]\n#[events = \"keys\"]\nlayout \"A\" {\n    #[binary] a: Pid,\n}",
+        ),
+        (
+            Record,
+            "/// A.\n#[folded] layout \"A\" { #[binary] a: Pid }",
+            "/// A.\n#[folded]\nlayout \"A\" {\n    #[binary] a: Pid,\n}",
         ),
     ]);
 }

@@ -8,7 +8,7 @@ use crate::folder::{BAD, Folder, PROGRAM, short};
 fn errors_of(count: usize) -> String {
     let text = format!(
         "/// Moves.\nroutine MoveThing = 1 on session -> none {{ request {{ {} }} }}\n",
-        "#[binary] a: u32, ".repeat(count)
+        "#[binary] a: Pid, ".repeat(count)
     );
     let folder = Folder::new(&format!("many_{count}"), &[]);
     let (is_fine, _, errors) = folder.run(&["check", "-"], &text);
@@ -43,7 +43,7 @@ fn e4_only_the_first_20_errors_of_a_file_are_shown() {
 /// As in `skylight-idl check . 2>&1 | head -1`.
 #[test]
 fn nobody_reads_the_errors() {
-    let folder = Folder::new("nobody", &[("syntax.sky", "syntax 1;\n"), ("Bad.sky", BAD)]);
+    let folder = Folder::new("nobody", &[("syntax.sky", "syntax 2;\n"), ("Bad.sky", BAD)]);
     for path in ["Bad.sky", "gone.sky"] {
         let (reader, writer) = std::io::pipe().expect("a pipe");
         drop(reader);

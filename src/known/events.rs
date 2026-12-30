@@ -4,7 +4,7 @@ use super::{EVENT, EVENT_STREAM, NOTIFICATION};
 use crate::ast::FieldType;
 use crate::decode::{FormatPiece, first_layout, read_format, read_numbers, read_u32};
 use crate::definitions::Bytes;
-use crate::layout::{BlockPart, Items, Layouts, Members, Misfit, number_size};
+use crate::layout::{BlockPart, Items, Layouts, Members, Misfit, Place, number_size};
 use crate::value::Value;
 use crate::words::NumberType;
 
@@ -56,10 +56,10 @@ impl From<RecordKind> for u32 {
 }
 
 /// The format word, and then each field with its key in front. A field without a definition is named after its number.
-pub(super) fn read_event<'d>(
-    layouts: &Layouts<'_>,
+pub(super) fn read_event<'a, 'd>(
+    layouts: &Layouts<'a>,
     data: &'d [u8],
-) -> Result<Vec<FormatPiece<'d>>, Misfit> {
+) -> Result<Vec<FormatPiece<'a, 'd>>, Misfit> {
     let first = layouts.block(first_layout(layouts.definitions, EVENT)?, None)?;
     let first = first.first().ok_or_else(|| Misfit("no field".to_owned()))?;
     let (word, mut rest) = data
@@ -67,6 +67,8 @@ pub(super) fn read_event<'d>(
         .ok_or_else(|| Misfit("the event ends before its format word does".to_owned()))?;
     let mut pieces = vec![FormatPiece {
         name: first.name.clone(),
+        place: first.place,
+        field: first.field,
         data: word,
         value: read_numbers(NumberType::U32, 1, true, word),
     }];
@@ -79,10 +81,10 @@ pub(super) fn read_event<'d>(
 }
 
 /// One field of an event, and what is behind it.
-fn read_field<'d>(
-    layouts: &Layouts<'_>,
+fn read_field<'a, 'd>(
+    layouts: &Layouts<'a>,
     data: &'d [u8],
-) -> Result<(FormatPiece<'d>, &'d [u8]), Misfit> {
+) -> Result<(FormatPiece<'a, 'd>, &'d [u8]), Misfit> {
     /// The numbers that an event's field can have, by the number in its key, and whether they are big-endian. A key does not say
     /// whether an integer has a sign, so a definition can have `i32` for `u32`. Bytes (`u8`) have no padding.
     const fn value_type(kind: u32) -> Option<(NumberType, bool)> {
@@ -111,10 +113,10 @@ fn read_field<'d>(
         name = own_name.unwrap_or_else(|| format!("unknown_{number}"));
         let items = field.ty.as_ref().map(Items::of).transpose()?.flatten();
         let items = items.ok_or_else(|| Misfit(format!("field {number} has no type")))?;
-        let (declared, times) = if layouts.types.is_bytes(items.ty) {
+        let (declared, times) = if layouts.types.is_bytes(&items.ty) {
             (NumberType::U8, count)
         } else {
-            match layouts.types.members(items.ty)? {
+            match layouts.types.members(&items.ty)? {
                 Members::Numbers(declared, _) if items.is_list => (declared, count),
                 Members::Numbers(declared, times) => (declared, times * items.times),
                 Members::Fields(_) => {
@@ -142,8 +144,11 @@ fn read_field<'d>(
     } else {
         read_numbers(wire_type, count, big_endian, values)
     };
+    let field = layouts.event_fields.get(&number.into());
     let piece = FormatPiece {
         name,
+        place: Place::Key(number.into()),
+        field: field.map(|field| layouts.block_field(field)),
         data: own,
         value,
     };
@@ -151,20 +156,20 @@ fn read_field<'d>(
 }
 
 /// One record of a stream.
-pub(super) struct Record<'d> {
+pub(super) struct Record<'a, 'd> {
     /// What it is.
     pub(super) kind: RecordKind,
     /// The pieces in front of it.
-    head: [FormatPiece<'d>; 2],
+    head: [FormatPiece<'a, 'd>; 2],
     /// What is in it.
     pub(super) body: &'d [u8],
 }
 
 /// The records of an event stream, also those of a kind that is not known.
-pub(super) fn records<'d>(
-    layouts: &Layouts<'_>,
+pub(super) fn records<'a, 'd>(
+    layouts: &Layouts<'a>,
     mut data: &'d [u8],
-) -> Result<Vec<Record<'d>>, Misfit> {
+) -> Result<Vec<Record<'a, 'd>>, Misfit> {
     let head = layouts.block(first_layout(layouts.definitions, EVENT_STREAM)?, None)?;
     let is_number = |part: &BlockPart<'_>| part.size == Some(4);
     let is_size = |part: &BlockPart<'_>| {
@@ -189,14 +194,16 @@ pub(super) fn records<'d>(
             let (kind, length) = (RecordKind::from(read_u32(data, 0)?), read_u32(data, 4)?);
             let (head, rest) = data.split_at_checked(8)?;
             let (body, rest) = rest.split_at_checked(usize::try_from(length).ok()?)?;
-            let piece = |name: &str, data, value: u32| FormatPiece {
-                name: name.to_owned(),
+            let piece = |part: &BlockPart<'a>, data, value: u32| FormatPiece {
+                name: part.name.clone(),
+                place: part.place,
+                field: part.field,
                 data,
                 value: Some(value.into()),
             };
             let head = [
-                piece(&kind_name.name, &head[..4], kind.into()),
-                piece(&length_name.name, &head[4..], length),
+                piece(kind_name, &head[..4], kind.into()),
+                piece(length_name, &head[4..], length),
             ];
             Some((Record { kind, head, body }, rest))
         };
@@ -209,10 +216,10 @@ pub(super) fn records<'d>(
 }
 
 /// All records, one after another.
-pub(super) fn read_stream<'d>(
-    layouts: &Layouts<'_>,
+pub(super) fn read_stream<'a, 'd>(
+    layouts: &Layouts<'a>,
     data: &'d [u8],
-) -> Result<Vec<FormatPiece<'d>>, Misfit> {
+) -> Result<Vec<FormatPiece<'a, 'd>>, Misfit> {
     let mut pieces = Vec::new();
     for Record { kind, head, body } in records(layouts, data)? {
         let Some(format) = kind.format() else {

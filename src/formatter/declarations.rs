@@ -5,7 +5,7 @@ use super::front::number;
 use super::writer::{Above, Writer};
 use crate::ast::{
     Condition, Element, Fact, Field, FieldType, FieldValue, Level, List, Literal, Name, PortKind,
-    Property, Rule, Shape, Text, TypeName, Value, ValueNumber,
+    Property, Rule, Shape, Text, Value, ValueNumber,
 };
 use crate::words::{GenericType, Keyword, Strength, Word};
 
@@ -192,15 +192,11 @@ fn field_type(ty: &FieldType) -> Line {
     }
 
     fn element(element: &Element) -> String {
-        let name = match &element.name {
-            TypeName::Number(number) => number.word(),
-            TypeName::Plain(plain) => plain.word(),
-            TypeName::Named(name) => &name.value,
-        };
+        let name = &element.name;
         if element.big_endian {
             format!("{}<{name}>", GenericType::Be)
         } else {
-            name.to_owned()
+            name.to_string()
         }
     }
 

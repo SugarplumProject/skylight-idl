@@ -33,6 +33,17 @@ fn facts_and_conditions() {
             r#"#[binary] "A." holds { { a: 1 } => { b: 2 } count 3 },"#,
             &[],
         ),
+        // Fields of a struct (K3).
+        (
+            Facts,
+            r#"#[binary] "A." holds { { size.width: 1, reply.frame.at.x: 2 } => { size.height: 2 } count 3 },"#,
+            &[],
+        ),
+        (
+            Facts,
+            r#"#[binary] "A." holds { { size.: 1 } => { b: 2 } count 3 },"#,
+            &["4:39: expected a name, found `:`"],
+        ),
         (
             Facts,
             r#"#[binary] "A." holds { a: 1 => { b: 2 } count 3 },"#,

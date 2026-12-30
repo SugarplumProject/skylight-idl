@@ -1,8 +1,8 @@
 /// Makes a window. It stays off screen until it is ordered in.
 routine CreateWindow = 29463 on connection {
     request {
-        /// The window's first shape, in points on the desktop.
-        #[recorded] shape: Memory<Region>,
+        /// The window's first shape.
+        #[recorded] shape: Memory<Region<DesktopPoints>>,
         #[binary] backing: BackingType,
         /// Byte count of `shape`.
         #[recorded] shape_size: SizeOf<shape>,

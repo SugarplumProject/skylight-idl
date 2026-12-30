@@ -26,8 +26,8 @@ fn example(layouts: &Layouts<'_>, format: &str) -> Vec<u8> {
 }
 
 /// The names and the values of the pieces.
-fn said(pieces: &[FormatPiece<'_>]) -> Vec<(String, Option<Value>)> {
-    let said = |piece: &FormatPiece<'_>| (piece.name.clone(), piece.value.clone());
+fn said(pieces: &[FormatPiece<'_, '_>]) -> Vec<(String, Option<Value>)> {
+    let said = |piece: &FormatPiece<'_, '_>| (piece.name.clone(), piece.value.clone());
     pieces.iter().map(said).collect()
 }
 
@@ -208,19 +208,32 @@ fn a_page_has_gaps() {
 
 #[test]
 fn an_event_field_elsewhere_is_that_of_event() {
-    let found = Set::new().export();
-    let fields = &found["formats"]["ThingEvents"]["panels"][0]["fields"];
-    let location = serde_json::json!({
-        "name": "location", "key": 56, "type": "f32", "times": 2, "big_endian": true, "wire": "f32",
-        "meaning": "Where the thing is now.", "evidence": "mac",
+    with_layouts(&Set::new(), |layouts| {
+        let layout = layouts.definitions.formats["ThingEvents"]
+            .content
+            .layouts()
+            .next()
+            .expect("a layout");
+        let block = layouts.block(layout, None).expect("its parts");
+        let fields: Vec<_> = block
+            .iter()
+            .filter_map(|part| part.field)
+            .map(|field| {
+                let has_type = field.ty().is_some();
+                (field.name(), has_type, field.event.is_some())
+            })
+            .collect();
+        assert_eq!(
+            fields,
+            [
+                (Some("type"), true, true),
+                (Some("location"), true, true),
+                (None, true, true),
+                // One that has a type of its own keeps it.
+                (Some("distance"), true, false),
+            ]
+        );
     });
-    assert_eq!(fields[1], location);
-    assert_eq!(fields[2]["name"], "unknown_53");
-    // One that has a type of its own keeps it.
-    assert_eq!(
-        (&fields[3]["name"], &fields[3]["type"]),
-        (&"distance".into(), &"u32".into())
-    );
     let things = "formats/ThingEvents.sky";
     broken(
         things,
@@ -245,11 +258,16 @@ fn mistakes_are_problems() {
         "[\"Each hand\"]",
         "no layout \"Each hand\" in this file",
     );
-    broken(REGION, "#[recorded] x", "#[sure] x", "no attribute `sure`");
+    broken(
+        REGION,
+        "#[recorded, plain] x",
+        "#[sure] x",
+        "no attribute `sure`",
+    );
     broken(
         EVENT,
         "type: EventType",
-        "type: u64",
+        "type: Tags",
         "field 55 has 1 u32, and its definition says 1 u64",
     );
     broken(
@@ -257,6 +275,13 @@ fn mistakes_are_problems() {
         "lines: i32 = 11",
         "lines: i32 = 55",
         "the field 55 is there twice",
+    );
+    // In another layout too.
+    broken(
+        EVENT,
+        "lines: i32 = 11",
+        "location: i32 = 11",
+        "the field `location` is there twice",
     );
     broken(
         STREAM,
@@ -302,11 +327,16 @@ fn mistakes_are_problems() {
     );
     broken(
         EVENT,
-        "#[recorded] key: u32",
-        "#[recorded] _: u32",
+        "#[recorded, plain] key: u32",
+        "#[recorded, plain] _: u32",
         "only an `unknown` field can be without a name",
     );
-    broken(EVENT, "text: [u32]", "text: [Mood]", "no type `Mood`");
+    broken(
+        EVENT,
+        ", plain] text: [u32]",
+        "] text: [Mood]",
+        "no type `Mood`",
+    );
     broken(
         EVENT,
         "\"GetEvents.both\"",
@@ -322,25 +352,25 @@ fn mistakes_are_problems() {
     broken(
         STREAM,
         "record: bytes",
-        "record: u32",
+        "record: ThingId",
         "has other fields than a kind, a length and a record",
     );
     broken(
         REGION,
-        "#[recorded] y:",
-        "#[recorded] why:",
+        "#[recorded, plain] y:",
+        "#[recorded, plain] why:",
         "can't read the example `box`: no field `y`",
     );
     broken(
         NOTIFICATION,
         "rest: bytes",
-        "rest: u32",
+        "rest: ThingId",
         "it ends before `rest` does",
     );
     broken(
         NOTIFICATION,
         "rest: bytes",
-        "rest: u8",
+        "rest: Mode",
         "does not cover all of its 10 bytes",
     );
 }

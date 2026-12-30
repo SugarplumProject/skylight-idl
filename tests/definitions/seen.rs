@@ -1,4 +1,4 @@
-//! What the counts of the recordings and the numbers in front of a string say, without the export.
+//! What the counts of the recordings and the numbers in front of a string say.
 
 use skylight_idl::definitions::{AllSeen, SeenValues, Way};
 use skylight_idl::layout::StringWord;

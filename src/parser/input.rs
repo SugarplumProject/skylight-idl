@@ -234,9 +234,9 @@ pub(super) fn optional_name(
     name(input, form, what).map(Some)
 }
 
-/// "a" or "an".
+/// "a" or "an". A unit starts with the sound of a "y".
 pub(super) fn article(word: &str) -> &'static str {
-    if word.starts_with(['a', 'e', 'i', 'o', 'u']) {
+    if word.starts_with(['a', 'e', 'i', 'o', 'u']) && word != "unit" {
         "an"
     } else {
         "a"

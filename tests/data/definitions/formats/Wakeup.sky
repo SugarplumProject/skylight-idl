@@ -2,13 +2,13 @@
 message Wakeup from server {
     layout "Message" {
         /// The header's bits.
-        #[recorded, hex] header_bits: u32,
+        #[recorded, plain, hex] header_bits: u32,
         /// 24: there is only a header.
-        #[recorded] size: u32,
+        #[recorded, plain] size: u32,
         /// The ports.
-        #[recorded] ports: [u32; 3],
+        #[recorded, plain] ports: [u32; 3],
         /// 0.
-        #[recorded] id: i32,
+        #[recorded, plain] id: i32,
     }
 
     facts {

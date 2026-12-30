@@ -2,20 +2,20 @@
 encoding Region from server, client {
     layout "A region" {
         /// The smallest `i32`.
-        #[recorded] start: i32,
+        #[recorded, plain] start: i32,
         /// The bands, with a y between each two.
         #[recorded] bands: ["Each band"],
         /// The largest `i32`.
-        #[recorded] end: i32,
+        #[recorded, plain] end: i32,
     }
 
     layout "Each band" {
         /// 2 plus the number of x coordinates.
-        #[recorded] count: i32,
+        #[recorded, plain] count: i32,
         /// Left and right edges.
-        #[recorded] x: [i32],
+        #[recorded, plain] x: [i32],
         /// Where the next band begins.
-        #[recorded] y: i32,
+        #[recorded, plain] y: i32,
     }
 
     examples {
