@@ -26,8 +26,8 @@ fn example(layouts: &Layouts<'_>, format: &str) -> Vec<u8> {
 }
 
 /// The names and the values of the pieces.
-fn said(pieces: &[FormatPiece<'_>]) -> Vec<(String, Option<Value>)> {
-    let said = |piece: &FormatPiece<'_>| (piece.name.clone(), piece.value.clone());
+fn said(pieces: &[FormatPiece<'_, '_>]) -> Vec<(String, Option<Value>)> {
+    let said = |piece: &FormatPiece<'_, '_>| (piece.name.clone(), piece.value.clone());
     pieces.iter().map(said).collect()
 }
 

@@ -4,14 +4,18 @@ use super::numbers::read_items;
 use crate::ast::Layout;
 use crate::definitions::{Bytes, Definitions, Vector, Way};
 use crate::known;
-use crate::layout::{Items, Layouts, Misfit, Place};
+use crate::layout::{BlockField, Items, Layouts, Misfit, Place};
 use crate::value::Value;
 
 /// Some bytes of an example, and what they say.
-#[derive(Clone, Debug, PartialEq)]
-pub struct FormatPiece<'d> {
+#[derive(Clone, Debug)]
+pub struct FormatPiece<'a, 'd> {
     /// The name of the field, or `not_decoded`.
     pub name: String,
+    /// Where it is. A field of an event has its key.
+    pub place: Place,
+    /// The field, or `None` for bytes that no definition explains.
+    pub field: Option<BlockField<'a>>,
     /// The bytes.
     pub data: &'d [u8],
     /// What they say, or `None` where that is nothing one can compare.
@@ -36,17 +40,17 @@ pub(crate) fn first_layout<'a>(
 /// # Errors
 ///
 /// If the bytes don't have the layout of the definition.
-pub fn read_format<'d>(
-    layouts: &Layouts<'_>,
+pub fn read_format<'a, 'd>(
+    layouts: &Layouts<'a>,
     format: &str,
     data: &'d [u8],
-) -> Result<Vec<FormatPiece<'d>>, Misfit> {
+) -> Result<Vec<FormatPiece<'a, 'd>>, Misfit> {
     /// A format with one layout, whose last field can take all that is left.
-    fn read_in_order<'d>(
-        layouts: &Layouts<'_>,
+    fn read_in_order<'a, 'd>(
+        layouts: &Layouts<'a>,
         format: &str,
         data: &'d [u8],
-    ) -> Result<Vec<FormatPiece<'d>>, Misfit> {
+    ) -> Result<Vec<FormatPiece<'a, 'd>>, Misfit> {
         let block = layouts.block(first_layout(layouts.definitions, format)?, None)?;
         let mut pieces = Vec::new();
         for part in block {
@@ -69,6 +73,8 @@ pub fn read_format<'d>(
             let items = ty.map(Items::of).transpose()?.flatten();
             pieces.push(FormatPiece {
                 name: part.name,
+                place: part.place,
+                field: part.field,
                 data: own,
                 value: items.and_then(|items| read_items(&layouts.types, &items, own)),
             });

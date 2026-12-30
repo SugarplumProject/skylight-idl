@@ -8,7 +8,9 @@ repository = "https://github.com/SugarplumProject/skylight-idl"
 publish = false
 
 [features]
-default = ["cli"]
+default = ["book", "cli"]
+# The preprocessor of mdBook.
+book = []
 # The program. The library needs nothing of it.
 cli = ["dep:anyhow", "dep:clap"]
 
@@ -20,6 +22,10 @@ required-features = ["cli"]
 [[test]]
 name = "command_line"
 required-features = ["cli"]
+
+[[test]]
+name = "book"
+required-features = ["book"]
 
 [dependencies]
 annotate-snippets = "0.12.18"

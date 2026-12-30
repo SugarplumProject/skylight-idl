@@ -35,6 +35,12 @@ struct Arguments {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Put the definitions into the pages of a book: mdBook runs this as a preprocessor
+    #[cfg(feature = "book")]
+    Book {
+        #[command(subcommand)]
+        question: Option<BookQuestion>,
+    },
     /// Tell what is wrong with the files. For a folder with a `recordings.toml` that is everything: what the files say about
     /// each other, the counts, the examples and the server's table
     Check {
@@ -73,6 +79,17 @@ enum Command {
     Verify(Recordings),
 }
 
+/// What mdBook asks before it sends a book.
+#[cfg(feature = "book")]
+#[derive(Subcommand)]
+enum BookQuestion {
+    /// Tell by the exit status whether the pages can be for this renderer
+    Supports {
+        /// The name of the renderer
+        renderer: String,
+    },
+}
+
 #[derive(clap::Args)]
 struct Recordings {
     /// The table of the server's messages, if it is not the one `.tsv` file beside the folder
@@ -95,6 +112,8 @@ struct Paths {
 fn main() -> anyhow::Result<ExitCode> {
     let mut report = Report::new();
     match Arguments::parse().command {
+        #[cfg(feature = "book")]
+        Command::Book { question } => return book(question, &mut report),
         Command::Check { table, paths } => {
             check_paths(&paths.paths, table.as_deref(), &mut report)?;
         }
@@ -114,11 +133,36 @@ fn main() -> anyhow::Result<ExitCode> {
         }
         Command::Json { paths } => write_json(&paths.paths, &mut report)?,
     }
-    Ok(if report.errors() > 0 {
-        ExitCode::FAILURE
-    } else {
+    Ok(status(report.errors() == 0))
+}
+
+const fn status(is_fine: bool) -> ExitCode {
+    if is_fine {
         ExitCode::SUCCESS
-    })
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// Answers mdBook, or gives it the book with its new pages.
+#[cfg(feature = "book")]
+fn book(question: Option<BookQuestion>, report: &mut Report) -> anyhow::Result<ExitCode> {
+    use skylight_idl::book::{BookError, preprocess, supports};
+
+    if let Some(BookQuestion::Supports { renderer }) = question {
+        return Ok(status(supports(&renderer)));
+    }
+    let input = std::io::read_to_string(std::io::stdin())?;
+    match preprocess(&input) {
+        Ok(book) => std::io::stdout().write_all(book.as_bytes())?,
+        Err(BookError::Definitions(problems)) => {
+            problems
+                .iter()
+                .for_each(|problem| report.show_problem(problem));
+        }
+        Err(error) => report.show_without_place(&error.to_string(), None, None),
+    }
+    Ok(status(report.errors() == 0))
 }
 
 /// Reads and checks each file, and gives those without an error to `each`.

@@ -84,6 +84,16 @@ impl<'a> Layouts<'a> {
         BlockField { written, event }
     }
 
+    /// Whether the values of a field of a format are easier to read in hexadecimal.
+    #[must_use]
+    pub fn is_block_hex(&self, field: BlockField<'a>) -> bool {
+        let of_type = || {
+            let items = Items::of(field.ty()?).ok()??;
+            self.types.is_hex(&items.ty)
+        };
+        field.hex().or_else(of_type).unwrap_or(false)
+    }
+
     /// Lays out one layout of a format. A field is behind the one in front of it, or at its `offset` with a gap before it. `size`
     /// is that of a page, which can end with a gap.
     ///

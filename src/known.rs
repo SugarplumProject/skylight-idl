@@ -25,7 +25,8 @@ const NOTIFICATION: &str = "Notification";
 pub(crate) const REGION: &str = "Region";
 
 /// Reads all bytes of one example.
-pub(crate) type Reader = for<'d> fn(&Layouts<'_>, &'d [u8]) -> Result<Vec<FormatPiece<'d>>, Misfit>;
+pub(crate) type Reader =
+    for<'a, 'd> fn(&Layouts<'a>, &'d [u8]) -> Result<Vec<FormatPiece<'a, 'd>>, Misfit>;
 
 /// How to read a format, if it is one of these.
 pub(crate) fn reader(format: &str) -> Option<Reader> {

@@ -311,6 +311,11 @@ impl<'a> Types<'a> {
         Some(&self.all.get(ty.name()?)?.content)
     }
 
+    /// Whether numbers of this type are shown in hexadecimal, if its definition says it.
+    pub(super) fn is_hex(&self, ty: &ItemType<'_>) -> Option<bool> {
+        self.definition(ty)?.front.attributes.hex()
+    }
+
     /// Whether these are bytes that a message does not explain, such as a property list.
     #[must_use]
     pub fn is_bytes(&self, ty: &ItemType<'_>) -> bool {

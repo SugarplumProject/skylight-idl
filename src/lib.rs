@@ -22,6 +22,8 @@
 //! ```
 
 pub mod ast;
+#[cfg(feature = "book")]
+pub mod book;
 pub mod checks;
 pub mod decode;
 pub mod definitions;
@@ -35,6 +37,7 @@ pub mod layout;
 mod lexer;
 mod old_words;
 pub mod parser;
+mod pieces;
 pub mod recordings;
 pub mod source;
 pub mod value;

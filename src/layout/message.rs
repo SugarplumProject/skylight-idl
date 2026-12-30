@@ -218,16 +218,13 @@ impl<'a> Layouts<'a> {
         of_field.or(of_type).unwrap_or(is_plain)
     }
 
-    /// Whether the values of a field are easier to read in hexadecimal.
+    /// Whether the values of a field of a message are easier to read in hexadecimal.
     #[must_use]
     pub fn is_hex(&self, field: PartField<'_>) -> bool {
         let of_field = field
             .written()
             .and_then(|field| field.front.attributes.hex());
-        let of_type = || {
-            let definition = self.types.definition(&field.items()?.ty)?;
-            definition.front.attributes.hex()
-        };
+        let of_type = || self.types.is_hex(&field.items()?.ty);
         of_field.or_else(of_type).unwrap_or(false)
     }
 

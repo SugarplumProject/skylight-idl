@@ -10,6 +10,6 @@ routine GetPoints = 103 on connection, session {
         /// All of them.
         #[recorded] points: Memory<[Point]>,
         /// How many.
-        #[recorded] count: CountOf<points>,
+        #[binary] count: CountOf<points>,
     }
 }
