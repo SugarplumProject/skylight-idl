@@ -10,6 +10,7 @@ pub(super) enum Directive<'t> {
     Pages,
     OurServer(&'t str),
     Unknowns,
+    Find,
 }
 
 impl<'t> Directive<'t> {
@@ -30,6 +31,7 @@ impl<'t> Directive<'t> {
             "pages" => Self::Pages,
             "our-server" => Self::OurServer(name),
             "unknowns" => Self::Unknowns,
+            "find" => Self::Find,
             _ => return None,
         })
     }

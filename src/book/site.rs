@@ -3,6 +3,7 @@
 use indexmap::IndexMap;
 
 use super::directives::{Directive, directives, heading};
+use super::find::find;
 use super::links::{Places, View, folder, split};
 use super::marks::{legend, with_marks};
 use super::notes::{self, Note};
@@ -241,6 +242,7 @@ impl<'a> Site<'a> {
                 Ok(types.collect::<Result<Vec<_>, PageError>>()?.join("\n\n"))
             }
             Directive::Pages => entries.pages(),
+            Directive::Find => find(&entries.view, self.layouts.definitions),
             Directive::Routines => {
                 entries.all_routines(self.table, &self.options.subsystems, &self.not_typed)
             }

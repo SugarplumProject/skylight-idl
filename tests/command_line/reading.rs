@@ -80,7 +80,7 @@ fn v2_the_nearest_version_counts() {
     );
     assert_eq!(folder.run(&["check", "one"], ""), done(ALONE));
     // With a version that it does not know, it reads nothing else (V4).
-    for arguments in [["check", "two/routines"], ["json", "."]] {
+    for arguments in [["check", "two/routines"], ["fmt", "."]] {
         let (is_fine, _, errors) = folder.run(&arguments, "");
         assert!(!is_fine);
         let errors = short(&errors);
@@ -156,8 +156,10 @@ mod on_unix {
         // The same file under the same name is read once.
         symlink("../a/MoveThing.sky", folder.0.join("b/MoveThing.sky")).expect("a link");
         assert_eq!(folder.run(&["check", "a", "b"], ""), done(ALONE));
-        let (_, all, _) = folder.run(&["json", "."], "");
-        assert_eq!(all.matches("\"id\"").count(), 1);
+        fs::write(folder.0.join("a/MoveThing.sky"), BAD).expect("the file");
+        let (_, _, errors) = folder.run(&["check", "a", "b"], "");
+        assert_eq!(errors.matches("--> ").count(), 1, "{errors}");
+        fs::write(folder.0.join("a/MoveThing.sky"), GOOD).expect("the file");
 
         symlink("MoveThing.sky", folder.0.join("a/Other.sky")).expect("a link");
         symlink("gone.sky", folder.0.join("b/Gone.sky")).expect("a link");

@@ -1,4 +1,4 @@
-//! The "Our server" notes of the pages, which say what Sugarplum does with a routine.
+//! The notes of the pages: "Our server" says what Sugarplum does with a routine, and "Apps" which apps send it, and when.
 
 use indexmap::IndexMap;
 
@@ -10,6 +10,7 @@ use super::marks::with_marks;
 use super::site::Page;
 
 const START: &str = "> **Our server:** ";
+const APPS: &str = "> **Apps:** ";
 
 /// The note of a routine. Its first word is a status.
 #[derive(Clone, Copy, Debug)]
@@ -62,8 +63,12 @@ pub(super) fn find<'a>(
     Ok(notes)
 }
 
-/// The note with its first word as a label, or `None` for a line that is none.
+/// A note with its first words as a label, or `None` for a line that is none.
 pub(super) fn labeled(line: &str) -> Option<String> {
+    if let Some(text) = line.strip_prefix(APPS) {
+        let label = classed("span", "pill apps", "Apps");
+        return Some(format!("<div class=\"apps\">\n\n{label} {text}\n\n</div>"));
+    }
     let (status, text) = first_word(line.strip_prefix(START)?)?;
     let text = text.strip_prefix('.')?.trim_start_matches([' ', '\t']);
     let says = format!("Our server: {status}");
@@ -170,6 +175,21 @@ mod tests {
             without_issues(&format!("As [#x](y). {issue}. Or {issue}, so.")),
             ("As [#x](y). Or, so.".to_owned(), vec![issue, issue])
         );
+    }
+
+    #[test]
+    fn a_note_gets_a_label() {
+        let shown = labeled("> **Our server:** done. All.").unwrap();
+        assert!(shown.contains("<span class=\"pill server done\">Our server: done</span> All."));
+        let shown = labeled("> **Apps:** One asks.").unwrap();
+        assert!(shown.contains("<span class=\"pill apps\">Apps</span> One asks."));
+        for other in [
+            "> **Our server:** done, all.",
+            "> **Others:** done.",
+            "Apps:",
+        ] {
+            assert_eq!(labeled(other), None);
+        }
     }
 
     #[test]

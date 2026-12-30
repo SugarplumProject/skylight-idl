@@ -87,6 +87,31 @@ fn notes_are_listed_by_their_word() {
 }
 
 #[test]
+fn every_name_has_its_place() {
+    let mut book = Book::new().with("ref/find.md", "{{find}}");
+    book.options["topics"]["flow:drawing"] = "types.md#drawing".into();
+    let page = book.page("ref/find.md");
+    for (name, address, text) in [
+        ("GetThing", "../things/a.md#getthing", "GetThing"),
+        ("Region", "../types.md#region", "Region"),
+        ("format:region", "../formats.md#region", "Region"),
+        (
+            "format:lists",
+            "https://example.org/lists#here",
+            "format:lists",
+        ),
+        ("flow:drawing", "../types.md#drawing", "flow:drawing"),
+    ] {
+        has(
+            &page,
+            &format!("<li id=\"{name}\"><a href=\"{address}\">{text}</a></li>"),
+        );
+        assert_eq!(page.matches(&format!("id=\"{name}\"")).count(), 1);
+    }
+    assert!(!page.contains("page:marks"));
+}
+
+#[test]
 fn everything_unknown_is_listed() {
     let book = Book::new().with("things.md", "# Things\n");
     let page = book

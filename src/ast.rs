@@ -136,7 +136,7 @@ pub struct Integer {
 pub struct Float {
     /// The number.
     pub value: f64,
-    /// How it is written, which is also how JSON writes it.
+    /// How it is written.
     pub spelling: String,
     /// Where it is.
     pub span: Span,

@@ -3,10 +3,12 @@
 use super::Checker;
 use crate::ast::Text;
 use crate::diagnostic::Diagnostic;
-use crate::old_words::OldWord;
 use crate::pieces::{Piece, is_word_character, pieces};
 use crate::source::Span;
 use crate::words::{Evidence, Word};
+
+/// The marks that the pages of the book have in place of some of the words for evidence. A text can come from there.
+const PAGE_MARKS: [&str; 3] = ["mac", "run", "public"];
 
 /// The words of RFC 2119, which only the level of a rule can say.
 const KEYWORDS: [&str; 7] = [
@@ -67,12 +69,11 @@ impl Checker<'_> {
         if let Some(word) = KEYWORDS.iter().find(|word| has_words(text, word)) {
             bad(format!("`{word}` stands outside of a rule's level"));
         }
-        let is_evidence = |evidence: &Evidence| {
-            [evidence.word(), evidence.old_word()]
-                .iter()
-                .any(|word| text.contains(&format!("[{word}]")))
-        };
-        if Evidence::ALL.iter().any(is_evidence) {
+        let mut evidence = Evidence::ALL
+            .iter()
+            .map(|evidence| evidence.word())
+            .chain(PAGE_MARKS);
+        if evidence.any(|word| text.contains(&format!("[{word}]"))) {
             bad("evidence goes in the attributes, not in the text".to_owned());
         }
         if text.contains("../") {

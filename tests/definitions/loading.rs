@@ -86,12 +86,12 @@ fn bytes_are_pairs_of_digits() {
 }
 
 #[test]
-fn a_vector_has_the_old_words_for_its_evidence() {
+fn a_vector_has_the_words_of_the_language_for_its_evidence() {
     broken(
         "vectors/SetThings.toml",
         "\"binary\"",
-        "\"recorded\"",
-        "no evidence `recorded`: it is `mac`, `binary`, `run`, `inferred` or `public`",
+        "\"mac\"",
+        "no evidence `mac`: it is `recorded`, `binary`, `tested`, `inferred` or `header`",
     );
 }
 

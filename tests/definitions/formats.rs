@@ -208,20 +208,32 @@ fn a_page_has_gaps() {
 
 #[test]
 fn an_event_field_elsewhere_is_that_of_event() {
-    let found = Set::new().export();
-    let fields = &found["formats"]["ThingEvents"]["panels"][0]["fields"];
-    let location = serde_json::json!({
-        "name": "location", "key": 56, "type": "f32", "times": 2, "big_endian": true, "plain": true,
-        "wire": "f32",
-        "meaning": "Where the thing is now.", "evidence": "mac",
+    with_layouts(&Set::new(), |layouts| {
+        let layout = layouts.definitions.formats["ThingEvents"]
+            .content
+            .layouts()
+            .next()
+            .expect("a layout");
+        let block = layouts.block(layout, None).expect("its parts");
+        let fields: Vec<_> = block
+            .iter()
+            .filter_map(|part| part.field)
+            .map(|field| {
+                let has_type = field.ty().is_some();
+                (field.name(), has_type, field.event.is_some())
+            })
+            .collect();
+        assert_eq!(
+            fields,
+            [
+                (Some("type"), true, true),
+                (Some("location"), true, true),
+                (None, true, true),
+                // One that has a type of its own keeps it.
+                (Some("distance"), true, false),
+            ]
+        );
     });
-    assert_eq!(fields[1], location);
-    assert_eq!(fields[2]["name"], "unknown_53");
-    // One that has a type of its own keeps it.
-    assert_eq!(
-        (&fields[3]["name"], &fields[3]["type"]),
-        (&"distance".into(), &"u32".into())
-    );
     let things = "formats/ThingEvents.sky";
     broken(
         things,

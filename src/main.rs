@@ -1,4 +1,4 @@
-//! The command line tool: checks, formats and converts definitions, and compares them with recordings.
+//! The command line tool: checks and formats definitions, compares them with recordings, and puts them into a book.
 
 mod input;
 mod replace;
@@ -12,15 +12,11 @@ use clap::{Parser, Subcommand};
 use input::{Input, find, read_one};
 use replace::replace;
 use report::Report;
-use serde::Serialize;
-use serde_json::ser::PrettyFormatter;
-use skylight_idl::ast::{Content, File};
+use skylight_idl::ast::File;
 use skylight_idl::checks::{VERSION_FILE, check_all};
 use skylight_idl::diagnostic::Diagnostic;
-use skylight_idl::export::{Problem, export};
 use skylight_idl::folder::{Loaded, RECORDINGS, has_everything, load, without_recordings};
 use skylight_idl::formatter::format;
-use skylight_idl::json;
 use skylight_idl::layout::Layouts;
 use skylight_idl::recordings::{Recorded, Traces};
 use skylight_idl::source::{Source, Span};
@@ -52,26 +48,11 @@ enum Command {
     },
     /// Write what the recordings have of each routine to `counts/`, and then do what `verify` does
     Count(Recordings),
-    // Temporary, see the `export` module of the library.
-    /// Write everything about the messages as JSON, with their layouts
-    Export {
-        /// The table of the server's messages, if it is not the one `.tsv` file beside the folder
-        #[arg(long)]
-        table: Option<PathBuf>,
-        /// The folder with all definitions
-        definitions: PathBuf,
-    },
     /// Write the files in their one form
     Fmt {
         /// Only tell which files have another form
         #[arg(long)]
         check: bool,
-        #[command(flatten)]
-        paths: Paths,
-    },
-    // Temporary, see the `json` module of the library.
-    /// Write what the files say as JSON
-    Json {
         #[command(flatten)]
         paths: Paths,
     },
@@ -123,15 +104,11 @@ fn main() -> anyhow::Result<ExitCode> {
             }
         }
         Command::Verify(recordings) => verify(&recordings, &mut report)?,
-        Command::Export { table, definitions } => {
-            write_export(&definitions, table.as_deref(), &mut report)?;
-        }
         Command::Fmt { check, paths } => {
             read_all(&paths.paths, &mut report, |report, input, source, file| {
                 format_one(report, input, source, &format(file), check)
             })?;
         }
-        Command::Json { paths } => write_json(&paths.paths, &mut report)?,
     }
     Ok(status(report.errors() == 0))
 }
@@ -301,36 +278,6 @@ fn verify(recordings: &Recordings, report: &mut Report) -> anyhow::Result<()> {
     })
 }
 
-/// Writes everything as JSON, or nothing after an error.
-fn write_export(folder: &Path, table: Option<&Path>, report: &mut Report) -> anyhow::Result<()> {
-    let Some(Loaded {
-        definitions, table, ..
-    }) = report.ok(load(folder, table))
-    else {
-        return Ok(());
-    };
-    match export(&definitions, &table) {
-        Ok(data) => write_pretty(&data, b" "),
-        Err(Problem { file, error }) => {
-            report.show(&error, file);
-            Ok(())
-        }
-    }
-}
-
-/// Writes JSON with this indentation, and a line break at its end.
-fn write_pretty(data: &serde_json::Value, indent: &[u8]) -> anyhow::Result<()> {
-    let mut output = std::io::BufWriter::new(std::io::stdout().lock());
-    let formatter = PrettyFormatter::with_indent(indent);
-    data.serialize(&mut serde_json::Serializer::with_formatter(
-        &mut output,
-        formatter,
-    ))?;
-    writeln!(output)?;
-    output.flush()?;
-    Ok(())
-}
-
 /// Writes a file that has another form, or only tells that it has.
 fn format_one(
     report: &mut Report,
@@ -373,29 +320,4 @@ fn format_one(
         Some(_) => {}
     }
     Ok(())
-}
-
-/// One object with the data of each file, or only the data for standard input. After an error it writes nothing.
-fn write_json(paths: &[PathBuf], report: &mut Report) -> anyhow::Result<()> {
-    let mut all = serde_json::Map::new();
-    let mut from_standard_input = None;
-    read_all(paths, report, |report, input, _, file| {
-        let Content::Item(item) = &file.content.value else {
-            return Ok(());
-        };
-        let data = json::data(item);
-        let Some(key) = input.key() else {
-            from_standard_input = Some(data);
-            return Ok(());
-        };
-        if all.insert(key.clone(), data).is_some() {
-            let message = format!("two of the folders have the definition `{key}`");
-            report.show_without_place(&message, input.path(), None);
-        }
-        Ok(())
-    })?;
-    if report.errors() > 0 {
-        return Ok(());
-    }
-    write_pretty(&from_standard_input.unwrap_or(all.into()), b"  ")
 }

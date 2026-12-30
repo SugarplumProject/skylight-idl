@@ -25,14 +25,6 @@ impl Input {
             Self::File(file) => Some(&file.path),
         }
     }
-
-    /// What the file is called in the JSON output.
-    pub(crate) const fn key(&self) -> Option<&String> {
-        match self {
-            Self::Standard => None,
-            Self::File(file) => Some(&file.key),
-        }
-    }
 }
 
 /// All things to read, each once, or nothing after an error with their version.

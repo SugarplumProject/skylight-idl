@@ -9,11 +9,11 @@ The files in [`examples/`](examples) are whole definitions in this syntax.
 **How to read this document**
 
 - A rule that a tool has to follow has a number, such as **L4**. A test can name it. All other text explains.
-- **Checked** marks what a script found to be true for all 252 definitions in version 1: 190 routines, 47 types and 15 formats. [What was checked](#16-what-was-checked) says how, and [Versions](#versions) what has changed since.
-- Everything else is a proposal. [Where this differs from the issue](#14-where-this-differs-from-the-issue) and [Open questions](#15-open-questions) list what still needs a decision.
-- "The data" is what a file says, as the `json` command writes it. It has the form that the TOML files had.
+- **Checked** marks what a script found to be true for all 252 definitions in version 1: 190 routines, 47 types and 15 formats. [What was checked](#15-what-was-checked) says how, and [Versions](#versions) what has changed since.
+- Everything else is a proposal. [Where this differs from the issue](#13-where-this-differs-from-the-issue) and [Open questions](#14-open-questions) list what still needs a decision.
+- "The data" is what a file says, apart from how it is written: what another program gets from it.
 
-**Contents**: [1 Overview](#1-overview) · [2 Characters and words](#2-characters-and-words) · [3 Grammar](#3-grammar) · [4 Attributes](#4-attributes) · [5 Types of fields](#5-types-of-fields) · [6 Routines](#6-routines) · [7 Types](#7-types) · [8 Formats](#8-formats) · [9 Facts, rules and unknowns](#9-facts-rules-and-unknowns) · [10 Checks](#10-checks) · [11 Formatting](#11-formatting) · [12 Versions and errors](#12-versions-and-errors) · [13 From TOML to the new form](#13-from-toml-to-the-new-form) · [14 Where this differs from the issue](#14-where-this-differs-from-the-issue) · [15 Open questions](#15-open-questions) · [16 What was checked](#16-what-was-checked)
+**Contents**: [1 Overview](#1-overview) · [2 Characters and words](#2-characters-and-words) · [3 Grammar](#3-grammar) · [4 Attributes](#4-attributes) · [5 Types of fields](#5-types-of-fields) · [6 Routines](#6-routines) · [7 Types](#7-types) · [8 Formats](#8-formats) · [9 Facts, rules and unknowns](#9-facts-rules-and-unknowns) · [10 Checks](#10-checks) · [11 Formatting](#11-formatting) · [12 Versions and errors](#12-versions-and-errors) · [13 Where this differs from the issue](#13-where-this-differs-from-the-issue) · [14 Open questions](#14-open-questions) · [15 What was checked](#15-what-was-checked)
 
 ## 1 Overview
 
@@ -122,7 +122,7 @@ Links such as `[CreateWindow]` and `[drawing](flow:drawing)` and code between ba
 
 **L12** No word is reserved as the name of a field, so `type`, `size`, `record` and `facts` are good names. What a word means follows from its place. In the place of a type, these are part of the language: `u8`, `u16`, `u32`, `i32`, `u64`, `i64`, `f32`, `f64`, `str`, `bytes`, `Memory`, `SizeOf`, `CountOf`, `Port`, `MemoryEntry`, `Semaphore`, `Be` and `Bool`. No definition of a type and no parameter can have one of these names, and a rule cannot be named `not`.
 
-**L13** A name with hyphens is written as a text, such as `"status-items"`, because a word has no hyphen. The id of a rule is the exception: `state_page` is `state-page` in the data and in links. The hyphen always comes back, because no id has an underscore.
+**L13** A name with hyphens is written as a text, such as `"status-items"`, because a word has no hyphen. The id of a rule is the exception: `state_page` is `state-page` in the book and in links. The hyphen always comes back, because no id has an underscore.
 
 ### Numbers
 
@@ -218,49 +218,42 @@ A parser never has to go back. It needs the word it is at and at most one more:
 
 **A2** The evidence comes first. It is one of five words, and is always written out: nothing takes over the evidence of what is around it.
 
-| Word | In the data | We know it from |
-| --- | --- | --- |
-| `recorded` | `mac` | The messages that were recorded on a Mac |
-| `binary` | `binary` | The code of the server or the client |
-| `tested` | `run` | A run of our own |
-| `inferred` | `inferred` | A conclusion |
-| `header` | `public` | Apple's public headers |
+| Word | We know it from |
+| --- | --- |
+| `recorded` | The messages that were recorded on a Mac |
+| `binary` | The code of the server or the client |
+| `tested` | A run of our own |
+| `inferred` | A conclusion |
+| `header` | Apple's public headers |
 
 **A3** The other attributes. Each has the places where it is allowed, and is an error elsewhere. The order in this table is the order in which the formatter writes them.
 
-| Attribute | Place | In the data |
+| Attribute | Place | What it says |
 | --- | --- | --- |
-| `unknown` | Field, value | The text is `unknown`, in place of `meaning` |
-| `ignored` | Field of a message | The text is `ignored`, in place of `meaning` |
-| `plain` | Field | `plain = true`: the number is only a number, such as how many frames there are ([A7](#4-attributes)) |
-| `in_recordings` | Error | `recorded = true`: of the errors with this code, the recordings have this one |
-| `hex`, `hex = false` | Field, type | `hex = true` or `false` |
-| `tally`, `tally = false` | Field of a message, type | `counted = true` or `false` |
-| `max = 1024` | Field of a message | `max` |
-| `none = 0xffff`, `none = min`, `none = max` | Field | `none`: with this value there is none ([A8](#4-attributes)) |
-| `offset = 0x194` | Field of a layout | `at` |
-| `bits(0..=11)` | Field of a layout | `bits = [0, 11]`: the first and the last bit |
-| `our_size` | `page` | `size_chosen = true` |
-| `folded` | Layout | `closed = true` |
-| `apple = "…"` | Value, type | `apple`, or `apple.name` for a type |
-| `source = header`, `found_in = "…"` | Type | `apple.source` (`header` is `public` there, `binary` and `community` stay) and `apple.where` |
-| `client = "…"` | Routine | `client`: the function of SkyLight that sends the message, if it is known |
-| `events = "…"` | Field of a layout, layout | `events`: which events have the field. On a layout, it is about the fields that don't say it themselves |
-| `seen = "…"` | Field of a layout | `seen` |
-| `note = "…"` | Field of a message or a layout | `note` |
+| `unknown` | Field, value | Nobody knows what this is. The text says what we do know |
+| `ignored` | Field of a message | The other side does not read the field. The text says how we know |
+| `plain` | Field | The number is only a number, such as how many frames there are ([A7](#4-attributes)) |
+| `in_recordings` | Error | Of the errors with this code, the recordings have this one |
+| `hex`, `hex = false` | Field, type | Whether the values are shown in hexadecimal |
+| `tally`, `tally = false` | Field of a message, type | Whether the values that were seen are counted |
+| `max = 1024` | Field of a message | The most items or bytes that there can be |
+| `none = 0xffff`, `none = min`, `none = max` | Field | With this value there is none ([A8](#4-attributes)) |
+| `offset = 0x194` | Field of a layout | Where the field is |
+| `bits(0..=11)` | Field of a layout | The first and the last bit |
+| `our_size` | `page` | The size is only our choice |
+| `folded` | Layout | The book shows the layout behind a line to click on |
+| `apple = "…"` | Value, type | Apple's name for it |
+| `source = header`, `found_in = "…"` | Type | Where Apple's name is from, `header`, `binary` or `community`, and in which file or program |
+| `client = "…"` | Routine | The function of SkyLight that sends the message, if it is known |
+| `events = "…"` | Field of a layout, layout | Which events have the field. On a layout, it is about the fields that don't say it themselves |
+| `seen = "…"` | Field of a layout | What the recordings had, in words |
+| `note = "…"` | Field of a message or a layout | What else there is to say about the field |
 
 A field of a message is one in `request` or `reply`. A field of a struct can only have `unknown`, `plain`, `hex` and `none`.
 
-**A4** An attribute is there at most once. `unknown`, `ignored` and `plain` exclude each other. In a type, `apple`, `source` and `found_in` come together. Only `hex` and `tally` can be `= false`, and none can be `= true`. Without `hex` or `tally` the data has no such key, which is not the same as `false`: the default then comes from the type of the field.
+**A4** An attribute is there at most once. `unknown`, `ignored` and `plain` exclude each other. In a type, `apple`, `source` and `found_in` come together. Only `hex` and `tally` can be `= false`, and none can be `= true`. Without `hex` or `tally` the default comes from the type of the field, so that is not the same as `false`.
 
-**A5** `unknown` and `ignored` say what the `///` text is. Without a text the data has an empty one:
-
-| Written | Data |
-| --- | --- |
-| `/// The psn.` and `#[recorded]` | `meaning = "The psn."` |
-| `/// Perhaps a version.` and `#[recorded, unknown]` | `unknown = "Perhaps a version."` |
-| `#[recorded, unknown]` | `unknown = ""` |
-| `#[recorded]` | None of the three |
+**A5** `unknown` and `ignored` say what the `///` text is. It can be left out: then nothing more is known.
 
 **A6** What can have a text and an evidence, and where they go:
 
@@ -372,7 +365,7 @@ Whole files: [`CreateWindow.sky`](examples/CreateWindow.sky), [`GetCoreGraphicsS
 
 **R1** The number after `=` is `id`.
 
-**R2** `on` names the ports that serve the routine: `service`, `session` or `connection`. One port is a string in the data, and several are a list in the order in which they are written: `on service, session` is `port = ["service", "session"]`. **Checked**: no definition has a list of one port.
+**R2** `on` names the ports that serve the routine: `service`, `session` or `connection`. Several keep the order in which they are written: `on service, session`.
 
 **R3** What comes back is written in one of three ways, and exactly one of them has to be there:
 
@@ -435,7 +428,7 @@ The first word is the `kind`.
 
 Whole files: [`WindowTags.sky`](examples/WindowTags.sky), [`DisplayUuid.sky`](examples/DisplayUuid.sky), [`DockFrame.sky`](examples/DockFrame.sky), [`WindowId.sky`](examples/WindowId.sky), [`BackingType.sky`](examples/BackingType.sky), [`HostTime.sky`](examples/HostTime.sky), [`Points.sky`](examples/Points.sky), [`Size.sky`](examples/Size.sky).
 
-**Y1** What follows the colon is `wire`, what is on the wire. `u32` stays `u32`, `[u8; 16]` is `u8[16]` in the data, and `[i32]` is `i32[]`. It can be another word, such as `bplist00`. A struct has none: it follows from the fields. A unit has none either (**Y8**).
+**Y1** What follows the colon is what is on the wire: `u32`, `[u8; 16]` or `[i32]`. It can be another word, such as `bplist00`. A struct has none: it follows from the fields. A unit has none either (**Y8**).
 
 **Y2** Apple's name for the type goes in the attributes, with its source and the place where it is:
 
@@ -540,7 +533,7 @@ layout "Every event" {
 **M3** A field of a layout is `name: type = key { values }`. Only the name is always there:
 
 - The number after `=` is the `key` of an event's field, as the number of a field in Protocol Buffers.
-- Outside of the format that defines the keys, name and type can be left out: `#[binary] _ = 67` or `#[binary] kind = 64`. They are not in the data then. The layout ([section 10](#10-checks)) takes them from the format `Event`, together with `big_endian`, `plain`, `hex`, `none` and the number of items.
+- Outside of the format that defines the keys, name and type can be left out: `#[binary] _ = 67` or `#[binary] kind = 64`. The layout ([section 10](#10-checks)) takes them from the format `Event`, together with `big_endian`, `plain`, `hex`, `none` and the number of items.
 - With `bits(…)` there is no type.
 - A field has at least one of a type, a key and `bits`, and at most one of a key, `offset` and `bits`.
 
@@ -559,12 +552,12 @@ shmem RealtimeDisplayData from server {
 }
 ```
 
-| Property | Value | In the data |
+| Property | Value | What it is |
 | --- | --- | --- |
-| `port`, needed | `Routine.field` | `from`: the port that hands the page out |
-| `size` | Integer | `size` |
-| `mapped` | Integer | `mapped` |
-| `access` | `read` or `read_write` | `access = "read"` or `"read and write"` |
+| `port`, needed | `Routine.field` | The port that hands the page out |
+| `size` | Integer | How many bytes the page has |
+| `mapped` | Integer | How many of them the client maps |
+| `access` | `read` or `read_write` | What the client can do with it |
 
 `our_size` says that the size is only our choice, and needs a `size`.
 
@@ -600,12 +593,12 @@ facts {
 }
 ```
 
-| Written | In the data |
+| Written | What it says |
 | --- | --- |
-| The first properties | `when` |
-| The second properties | `then` |
-| `count 14` | `count = 14` |
-| `in "dock"` | `in = "dock"` |
+| The first properties | Which samples it is about |
+| The second properties | What each of them has |
+| `count 14` | How many there are |
+| `in "dock"` | Only in this recording |
 
 **K3** The names are those of fields. `reply.events` means the one in the reply if both have it. A point behind the name of a struct leads to one of its fields: `size.width`, or `reply.frame.size.width` in a struct in a struct. A value is an integer, a float or a text.
 
@@ -630,16 +623,9 @@ facts {
 server must state_page { "send a memory entry that the client can map and read" }
 ```
 
-| Written | In the data |
-| --- | --- |
-| `server` or `client` | `who` |
-| `must`, `must not`, `should`, `should not` or `may` | `level`, in capitals |
-| `state_page` | `id = "state-page"` |
-| The text in the braces | `text` |
-
 ### `unknowns`
 
-**K5** Each is a text without an evidence: `"What the flags do.",`. In the data each is a table with that `text`.
+**K5** Each is a text without an evidence: `"What the flags do.",`.
 
 ## 10 Checks
 
@@ -1114,245 +1100,7 @@ The checks of **C2** point at these places:
 | `none` on something else than one number | The attribute | only a field with one number has `none` |
 | `none` with a value that the number can't have | The value | a `u8` is from 0 to 255 |
 
-## 13 From TOML to the new form
-
-This section is only for the time of the move. The TOML files of types, routines and formats are gone since [SugarplumProject/sugarplum#222](https://github.com/SugarplumProject/sugarplum/issues/222). The JSON output, of `json` and of `export`, goes with all that reads it in [SugarplumProject/sugarplum#225](https://github.com/SugarplumProject/sugarplum/issues/225). Then this section goes too, with the columns above that say what is in the data.
-
-**D1** A key is in the data if and only if its form is in the file. The tool never writes a default, and never leaves out a key because it has the default value.
-
-**D2** Integers, floats and booleans keep their kind. An integer has no point in the JSON, and a float always has one: `24` and `24.0`.
-
-**D3** The order of lists is that of the file. The order of the keys in a table is free, with two exceptions: `apple` has `name`, `source`, `where`, and `life` has `made_by`, `ends_with`, `after`, `evidence`. `protospec.py export` copies these two tables as they are, so another order would change its bytes. **Checked**: all files have this order today.
-
-**D4** Some words differ from their keys in the data, because the data keeps the ones that the TOML files had. The tables below have all of them. The evidence `recorded`, `tested` and `header` is `mac`, `run` and `public` there.
-
-The two files of the kind `sequence`, `WindowBacking.toml` and `Connecting.toml`, have no form here: they say how a client uses several messages. The move leaves them out.
-
-These tables have every key that `protospec.py` allows in the others. "Not used" is a key that it allows and that no file has. "New" is a key of version 2, which no TOML file had and `protospec.py` does not know.
-
-### Routine
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `id` | integer | `routine NAME = 29463` |
-| `port` | string | `on connection` |
-| `port` | list of strings | `on service, session` |
-| `one_way` | boolean | `-> none`. Never `false` |
-| `one_way_evidence` | string | `-> #[binary] none` |
-| `status_only` | boolean | `-> status`. Never `false` |
-| `summary` | string | `///` in front of `routine` |
-| `summary_evidence` | string | `#[inferred]` in front of `routine` |
-| `client` | string | `#[client = "…"]`. New |
-| `request` | list of tables | `request { … }` |
-| `reply` | list of tables | `reply { … }` |
-| `error` | list of tables | `errors { … }` |
-| `fact` | list of tables | `facts { … }` |
-| `rule` | list of tables | `rules { … }` |
-| `unknown` | list of tables | `unknowns { … }` |
-
-### `[[request]]` and `[[reply]]`
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `name` | string | `NAME: …`, or `_: …` without one |
-| `type` | string | The type, see [T1](#5-types-of-fields). With `size_of` and `count_of` it is `u32`, and not written |
-| `in` | string | `"memory"`: `Memory<…>`. `"port"`: `Port<…>`, `MemoryEntry<…>` or `Semaphore<…>` |
-| `right` | string | `Port<MOVE_SEND>` |
-| `list` | boolean | `[T]`. Never `false` |
-| `times` | integer | `[T; 6]` |
-| `size_of` | string | `SizeOf<shape>` |
-| `count_of` | string | `CountOf<windows>` |
-| `max` | integer | `#[max = 1024]` |
-| `meaning` | string | `///` |
-| `unknown` | string | `#[unknown]`, with `///` if it is not empty |
-| `ignored` | string | `#[ignored]`, with `///` if it is not empty. Not used |
-| `evidence` | string | `#[recorded]` and so on |
-| `note` | string | `#[note = "…"]`. Not used |
-| `hex` | boolean | `#[hex]` or `#[hex = false]` |
-| `counted` | boolean | `#[tally]` or `#[tally = false]` |
-| `plain` | boolean | `#[plain]`. Never `false`. New |
-| `none` | integer or string | `#[none = 0]`, or `#[none = min]` for `"min"` and `#[none = max]` for `"max"`. New |
-
-### `[[error]]`
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `code` | integer | The number, such as `1001` |
-| `when` | string | `///` |
-| `evidence` | string | `#[binary]` and so on |
-| `recorded` | boolean | `#[in_recordings]`. Never `false` |
-
-### `[[fact]]` of a routine, a type or a format
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `text` | string | `"…"` |
-| `evidence` | string | `#[recorded]` and so on |
-| `holds` | list of tables | `"…" holds { … }`. Only in a routine |
-
-### `holds`
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `when` | table | The properties before `=>` |
-| `then` | table | The properties after `=>` |
-| `count` | integer | `count 60` |
-| `in` | string | `in "dock"` |
-
-### `when` and `then`
-
-| Key | Value | New form |
-| --- | --- | --- |
-| The name of a field | integer | `flags: 0x94` |
-| The name of a field | float | `width: 232.0` |
-| The name of a field | string | `shape: "empty"` |
-
-### `[[rule]]` of a routine, a type or a format
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `id` | string | `state_page`, with `_` for each `-` |
-| `who` | string | `server` or `client` |
-| `level` | string | `must`, `must not`, `should`, `should not` or `may` |
-| `text` | string | `{ "…" }` |
-| `why` | string | `///` |
-| `evidence` | string | `#[binary]` and so on |
-
-No format has a rule yet.
-
-### `[[unknown]]` of a routine, a type or a format
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `text` | string | `"…"` |
-
-### Type
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `kind` | string | The first word: `id`, `enum`, `flags`, `quantity` for `number`, `struct`, `blob` for `bytes`, or `unit`, which is new |
-| `parameter` | string | `struct Size<T>` or `blob Region<U>`. New |
-| `wire` | string | `: u32`, `: [u8; 16]` for `u8[16]`, `: [i32]` for `i32[]` |
-| `summary` | string | `///` in front of the first word |
-| `evidence` | string | `#[header]` in front of the first word |
-| `hex` | boolean | `#[hex]` or `#[hex = false]` |
-| `counted` | boolean | `#[tally]` or `#[tally = false]` |
-| `apple` | table | `#[apple = "…", source = header, found_in = "…"]` |
-| `field` | list of tables | The fields in the braces of a `struct` |
-| `value` | list of tables | The values in the braces of all others |
-| `other_values` | string | `///` in front of `others` |
-| `other_values_evidence` | string | `#[binary]` in front of `others` |
-| `life` | table | `lifetime { … }` |
-| `fact` | list of tables | `facts { … }` |
-| `rule` | list of tables | `rules { … }` |
-| `unknown` | list of tables | `unknowns { … }` |
-
-### `apple` of a type
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `name` | string | `apple = "…"` |
-| `source` | string | `source = header`, `binary` or `community` |
-| `where` | string | `found_in = "…"` |
-
-### `[[field]]` of a struct
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `name` | string | `NAME: …` |
-| `type` | string | The type, or the parameter |
-| `times` | integer | `[T; 2]`. Not used |
-| `plain`, `none` | | As in a message. New |
-| `meaning` | string | `///` |
-| `unknown` | string | `#[unknown]`, with `///` if it is not empty |
-| `hex` | boolean | `#[hex]` or `#[hex = false]`. Not used |
-| `evidence` | string | `#[header]` and so on |
-
-### `[[value]]` of a type
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `value` | integer | `NAME = 2` |
-| `value` | string | `NAME = "…"` |
-| `bit` | integer | `NAME = 1 << 11` |
-| `name` | string | `NAME = …`, or `_ = …` without one |
-| `apple` | string | `#[apple = "…"]` |
-| `meaning` | string | `///` |
-| `unknown` | string | `#[unknown]`, with `///` if it is not empty |
-| `evidence` | string | `#[header]` and so on |
-
-### `[life]`
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `made_by` | string | `made_by: "…"` |
-| `ends_with` | string | `ends_with: "…"` |
-| `after` | string | `after_end: "…"` |
-| `evidence` | string | `#[recorded]` in front of `lifetime` |
-
-### Format
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `kind` | string | The first word: `message`, `record`, `encoding` for `data`, or `shmem` for `memory` |
-| `sent_by` | string | `from server`, `from client`, or `from server, client` for `both` |
-| `summary` | string | `///` in front of the first word |
-| `summary_evidence` | string | `#[recorded]` in front of the first word |
-| `panel` | list of tables | `layout "…" { … }`, one after another |
-| `from` | string | `page { port: GetEventShmem.scoreboard }` |
-| `size` | integer | `page { size: 0x400 }` |
-| `size_chosen` | boolean | `#[our_size]` in front of `page`. Never `false` |
-| `mapped` | integer | `page { mapped: 0x400 }` |
-| `access` | string | `page { access: read }`, or `read_write` for `read and write` |
-| `evidence` | string | `#[binary]` in front of `page` |
-| `examples` | list of strings | `examples { "…", }` |
-| `fact` | list of tables | `facts { … }` |
-| `rule` | list of tables | `rules { … }`. Not used |
-| `unknown` | list of tables | `unknowns { … }` |
-
-### `[[panel]]`
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `title` | string | `layout "…"` |
-| `summary` | string | `///` |
-| `closed` | boolean | `#[folded]`. Never `false` |
-| `events` | string | `#[events = "…"]`. New |
-| `field` | list of tables | The fields in its braces |
-
-### `[[panel.field]]`
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `name` | string | `NAME`, or `_` without one |
-| `type` | string | The type, or nothing if there is none. With `size_of` it is `u32`, and not written |
-| `list` | boolean | `[T]`. Never `false` |
-| `times` | integer | `[T; 2]` |
-| `size_of` | string | `SizeOf<record>` |
-| `big_endian` | boolean | `Be<T>`. Never `false` |
-| `repeats` | string | `["Each band"]` |
-| `key` | integer | `= 56` |
-| `at` | integer | `#[offset = 0x194]` |
-| `plain`, `none` | | As in a message. New |
-| `bits` | list of integers | `#[bits(0..=11)]` |
-| `hex` | boolean | `#[hex]` or `#[hex = false]` |
-| `meaning` | string | `///` |
-| `unknown` | string | `#[unknown]`, with `///` if it is not empty |
-| `evidence` | string | `#[recorded]` and so on |
-| `events` | string | `#[events = "…"]` |
-| `seen` | string | `#[seen = "…"]` |
-| `note` | string | `#[note = "…"]` |
-| `value` | list of tables | The numbers in the braces of the field |
-
-### `[[panel.field.value]]`
-
-| Key | Value | New form |
-| --- | --- | --- |
-| `value` | integer | The number, such as `12` |
-| `meaning` | string | `///` |
-| `evidence` | string | `#[recorded]` and so on |
-
-## 14 Where this differs from the issue
+## 13 Where this differs from the issue
 
 The issue decided most of the syntax with short examples. Its examples are valid here, apart from where their lines break and from the words in this table. These are additions and changes:
 
@@ -1366,14 +1114,14 @@ The issue decided most of the syntax with short examples. Its examples are valid
 | Apple's name for a type has `source` and `found_in` next to it | The issue only has `apple = "…"`, which stays the form for a value |
 | The key of an event's field is `= 56`, not `= key 56` as in a later sketch | The issue says that a number after `=` identifies the thing. An offset only says where a field is, so it is `#[offset = 0x194]`, as `bits` is. Then `=` never needs a word behind it |
 
-This version is stricter than `protospec.py` in some points. All files are fine with them:
+This language is stricter than the TOML files and their checks in Python (`protospec.py`) were in some points:
 
-- A field with `unknown` and no text needs an evidence too. The issue wants it always written out. `protospec.py` did not, and its tests had such fields without one.
-- `holds` is only for a routine. `protospec.py` takes it in a type and a format as well, and then never verifies it.
-- `access` is one of two words. `protospec.py` takes any text.
+- A field with `unknown` and no text needs an evidence too. The issue wants it always written out. `protospec.py` did not.
+- `holds` is only for a routine. `protospec.py` took it in a type and a format as well, and then never verified it.
+- `access` is one of two words. `protospec.py` took any text.
 - The names of values are in capitals (**L10**), and a text has no empty line and no two spaces in a row (**L9**).
 
-## 15 Open questions
+## 14 Open questions
 
 The first seven are decided. The others have a recommendation.
 
@@ -1393,19 +1141,18 @@ The first seven are decided. The others have a recommendation.
 9. **Headings of `struct` and `bits` blocks by the book.** A layout needs its title now, because the data has it and `["Each band"]` uses it. Recommended: when the book makes the headings, make the title optional and give a repeated layout a name.
 10. **`folded`** is about the look of the book. Recommended: drop it when the book makes its entries with this tool. It is one attribute, and nothing else depends on it.
 11. **Texts that only repeat the type.** Most fields with `SizeOf` and `CountOf` have a text such as "Byte count of `shape`.". The type says that now. Recommended: remove them once the book can write that sentence itself.
-12. **`mac` in the data.** Recommended: keep it until the Python tools are gone, and then use `recorded` there too.
-13. **Exponents and infinity.** The largest `f64` and infinite bounds are values that a condition could need one day. JSON has no infinity, so that needs a decision about the output too. Recommended: add them when a fact needs them.
-14. **Layouts that depend on a value**, such as `match kind { 1 => { … }, 2 => { … } }`, belong to [SugarplumProject/sugarplum#224](https://github.com/SugarplumProject/sugarplum/issues/224). In this grammar no field starts with a word and then another word, so there is room for it. Recommended: leave it out until then.
+12. **Exponents and infinity.** The largest `f64` and infinite bounds are values that a condition could need one day. Recommended: add them when a fact needs them.
+13. **Layouts that depend on a value**, such as `match kind { 1 => { … }, 2 => { … } }`, belong to [SugarplumProject/sugarplum#224](https://github.com/SugarplumProject/sugarplum/issues/224). In this grammar no field starts with a word and then another word, so there is room for it. Recommended: leave it out until then.
 
-## 16 What was checked
+## 15 What was checked
 
-All of this was done with version 1. The tool in Rust was checked with the definitions of build `20G1443`: 190 routines, 47 types and 15 formats. The two TOML files that have no form here ([section 13](#13-from-toml-to-the-new-form)) are not among them.
+All of this was done with version 1, when the TOML files, their checks in Python (`protospec.py`) and the JSON that this tool wrote for other programs were still there. They are gone since. The tool in Rust was checked with the definitions of build `20G1443`: 190 routines, 47 types and 15 formats. Two TOML files, `WindowBacking.toml` and `Connecting.toml`, are not among them. They have no form here, because they said how a client uses several messages.
 
 | Claim | How | Result |
 | --- | --- | --- |
 | Nothing is lost | `just compare-sky` in `skylight-protocol`, and a second comparison written on its own. Both compare the data with that of `tomllib`, with the kind of each number and the order of each list | 252 of 252 are the same |
 | Nothing after it changes | `protospec.py export` with the data from the new files, without the two files on both sides | The same bytes, 641,283 of them |
-| Every key has a form | A script listed each key with its place and the kind of its value, and looked for it in the tables of [section 13](#13-from-toml-to-the-new-form) | All are there, and each row of the tables is a key that `protospec.py` allows |
+| Every key has a form | A script listed each key with its place and the kind of its value, and looked for it in a table with the new forms, which was in this document | All are there, and each row of the table is a key that `protospec.py` allowed |
 | The grammar is right and unambiguous | A script read the grammar out of this document and counted the parses of each file | Exactly one for each of the 252, and for each example |
 | The checks find what `protospec.py` found | 4,200 changed definitions, each with one thing changed in the TOML form and in the new one | It finds all that `protospec.py` finds, apart from one change that the converter turned into something valid |
 | The parser accepts nothing else | 3,000 changed files against the same grammar | It accepted none that the grammar refuses |
@@ -1422,4 +1169,4 @@ Before that, a throwaway parser, formatter and converter in Python were written 
 
 The examples in [`examples/`](examples) were written by the converter with this tool. Those that use something of version 2 were changed by hand.
 
-**Not checked**: how GitHub colors the files, a full build of the book, and the generator of the Rust code. That one reads only the export, so it should see no difference.
+**Not checked**: how GitHub colors the files, a full build of the book, and the generator of the Rust code.

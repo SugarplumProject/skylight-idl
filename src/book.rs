@@ -10,17 +10,19 @@
 //! {{routines}}               every routine of the message table, by its id, with how we know it
 //! {{our-server recorded}}    the routines whose "Our server" note starts with that word, and what it says
 //! {{unknowns}}               everything that the definitions call unknown
+//! {{find}}                   every name with a link to its place, at an anchor with that name
 //! ```
 //!
 //! On every page, `[mac]`, `[binary]`, `[run]`, `[inferred]` and `[public]` become the marks of how we know something. A page with
 //! marks also gets the legend: under its title, or before the first entry that has two views. The page that explains the marks has
-//! none. On a page with entries, an "Our server" note gets its label.
+//! none. On a page with entries, an "Our server" or an "Apps" note gets its label.
 //!
 //! The options are in `book.toml`, see [`Options`].
 
 mod aside;
 mod directives;
 mod examples;
+mod find;
 mod formats;
 mod html;
 mod index;

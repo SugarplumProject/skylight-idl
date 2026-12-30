@@ -1,4 +1,4 @@
-//! What the program writes: the files that it formats, and the text or data on standard output.
+//! What the program writes: the files that it formats, and the text on standard output.
 
 use std::fs;
 
@@ -67,41 +67,6 @@ fn standard_input() {
     assert_eq!(
         short(&errors),
         ["error: `-` stands alone, without other paths"]
-    );
-}
-
-/// This goes with the `json` command, in SugarplumProject/sugarplum#225.
-#[test]
-fn json_names_each_file_by_its_path_below_the_version() {
-    let folder = Folder::new(
-        "json",
-        &[
-            ("a/syntax.sky", "syntax 2;\n"),
-            ("a/routines/things/MoveThing.sky", GOOD),
-            ("b/syntax.sky", "syntax 2;\n"),
-            ("b/routines/things/MoveThing.sky", GOOD),
-            ("b/routines/Bad.sky", BAD),
-        ],
-    );
-    let data = "{\n  \"id\": 1,\n  \"port\": \"session\",\n  \"summary\": \"Moves.\",\n  \"one_way\": true\n}";
-    let all = format!(
-        "{{\n  \"routines/things/MoveThing\": {}\n}}\n",
-        data.replace('\n', "\n  ")
-    );
-    assert_eq!(folder.run(&["json", "a"], ""), done(&all));
-    assert_eq!(
-        folder.run(&["json", "a/routines/things/MoveThing.sky", "a"], ""),
-        done(&all)
-    );
-    assert_eq!(folder.run(&["json", "-"], GOOD), done(&format!("{data}\n")));
-    // After an error there is no output.
-    let (is_fine, output, _) = folder.run(&["json", "a", "b/routines/Bad.sky"], "");
-    assert!(!is_fine && output.is_empty());
-    let (is_fine, output, errors) = folder.run(&["json", "a", "b/routines/things"], "");
-    assert!(!is_fine && output.is_empty());
-    assert_eq!(
-        short(&errors)[0],
-        "error: two of the folders have the definition `routines/things/MoveThing`"
     );
 }
 
