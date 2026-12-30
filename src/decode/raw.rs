@@ -1,7 +1,7 @@
 //! The bytes of a Mach message in front of its fields: the header, the number of descriptors, and the descriptors.
 
 use zerocopy::little_endian::{U32, U64};
-use zerocopy::{FromBytes, Immutable, KnownLayout, Unaligned};
+use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout, Unaligned};
 
 /// This bit of the header says that descriptors follow it.
 const IS_COMPLEX: u32 = 0x8000_0000;
@@ -9,7 +9,7 @@ const IS_COMPLEX: u32 = 0x8000_0000;
 const PORT: u8 = 0;
 
 /// `mach_msg_header_t`.
-#[derive(FromBytes, Immutable, KnownLayout, Unaligned)]
+#[derive(FromBytes, Immutable, IntoBytes, KnownLayout, Unaligned)]
 #[repr(C)]
 struct RawHeader {
     bits: U32,
@@ -21,7 +21,7 @@ struct RawHeader {
 }
 
 /// `mach_msg_body_t`, behind the header of a message with descriptors.
-#[derive(FromBytes, Immutable, KnownLayout, Unaligned)]
+#[derive(FromBytes, Immutable, IntoBytes, KnownLayout, Unaligned)]
 #[repr(C)]
 struct RawBody {
     header: RawHeader,
@@ -29,7 +29,7 @@ struct RawBody {
 }
 
 /// `mach_msg_port_descriptor_t`. Every other descriptor has its kind at the same place.
-#[derive(FromBytes, Immutable, KnownLayout, Unaligned)]
+#[derive(FromBytes, Immutable, IntoBytes, KnownLayout, Unaligned)]
 #[repr(C)]
 struct RawPort {
     name: U32,
@@ -39,7 +39,7 @@ struct RawPort {
 }
 
 /// `mach_msg_ool_descriptor64_t`.
-#[derive(FromBytes, Immutable, KnownLayout, Unaligned)]
+#[derive(FromBytes, Immutable, IntoBytes, KnownLayout, Unaligned)]
 #[repr(C)]
 struct RawMemory {
     address: U64,
@@ -106,7 +106,7 @@ pub enum Descriptor {
 
 impl Descriptor {
     /// The first descriptor in these bytes, and what is behind it. `None` if they end before it does.
-    pub(super) fn read(bytes: &[u8]) -> Option<(Self, &[u8])> {
+    pub(crate) fn read(bytes: &[u8]) -> Option<(Self, &[u8])> {
         let (port, behind_port) = RawPort::ref_from_prefix(bytes).ok()?;
         if port.kind == PORT {
             return Some((Self::Port(port.name.get()), behind_port));
@@ -141,6 +141,38 @@ pub(crate) fn descriptors(message: &[u8]) -> Option<Vec<Descriptor>> {
     Some(found)
 }
 
+/// A message without what is only good in the process that sent it: the names of its ports and the addresses of its memory are 0.
+/// Only a message that the server sends by itself is `without_voucher` too. `None` if it ends too early.
+pub(crate) fn neutral(message: &[u8], without_voucher: bool) -> Option<Vec<u8>> {
+    let mut data = message.to_vec();
+    let (header, _) = RawHeader::mut_from_prefix(&mut data).ok()?;
+    header.remote_port = U32::ZERO;
+    header.local_port = U32::ZERO;
+    if without_voucher {
+        header.voucher_port = U32::ZERO;
+    }
+    if !Header::read(message)?.is_complex {
+        return Some(data);
+    }
+    let (body, mut rest) = RawBody::mut_from_prefix(&mut data).ok()?;
+    for _ in 0..body.descriptor_count.get() {
+        let (descriptor, _) = Descriptor::read(rest)?;
+        rest = match descriptor {
+            Descriptor::Port(_) => {
+                let (port, behind) = RawPort::mut_from_prefix(rest).ok()?;
+                port.name = U32::ZERO;
+                behind
+            }
+            Descriptor::Memory { .. } => {
+                let (memory, behind) = RawMemory::mut_from_prefix(rest).ok()?;
+                memory.address = U64::ZERO;
+                behind
+            }
+        };
+    }
+    Some(data)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +204,25 @@ mod tests {
         };
         let wanted = vec![Descriptor::Port(4), memory];
         assert_eq!(descriptors(&message), Some(wanted));
+    }
+
+    #[test]
+    fn a_neutral_message_names_no_port_and_no_address() {
+        let message = message();
+        let neutral_one = neutral(&message, false).unwrap();
+        let header = Header::read(&neutral_one).unwrap();
+        assert_eq!((header.ports, header.voucher_port), ([0, 0], 3));
+        let memory = Descriptor::Memory {
+            address: 0,
+            size: 16,
+        };
+        assert_eq!(
+            descriptors(&neutral_one),
+            Some(vec![Descriptor::Port(0), memory])
+        );
+        let without_voucher = neutral(&message, true).unwrap();
+        assert_eq!(Header::read(&without_voucher).unwrap().voucher_port, 0);
+        assert_eq!(neutral(&message[..40], false), None);
     }
 
     #[test]

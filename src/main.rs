@@ -1,4 +1,4 @@
-//! The command line tool: checks, formats and converts definitions.
+//! The command line tool: checks, formats and converts definitions, and compares them with recordings.
 
 mod input;
 mod replace;
@@ -21,6 +21,8 @@ use skylight_idl::export::{Problem, export};
 use skylight_idl::folder::{Loaded, RECORDINGS, has_everything, load, without_recordings};
 use skylight_idl::formatter::format;
 use skylight_idl::json;
+use skylight_idl::layout::Layouts;
+use skylight_idl::recordings::{Recorded, Traces};
 use skylight_idl::source::{Source, Span};
 
 /// Reads the definitions of the SkyLight protocol.
@@ -42,6 +44,8 @@ enum Command {
         #[command(flatten)]
         paths: Paths,
     },
+    /// Write what the recordings have of each routine to `counts/`, and then do what `verify` does
+    Count(Recordings),
     // Temporary, see the `export` module of the library.
     /// Write everything about the messages as JSON, with their layouts
     Export {
@@ -65,6 +69,20 @@ enum Command {
         #[command(flatten)]
         paths: Paths,
     },
+    /// Compare the counts, the facts with conditions and the examples with the recordings
+    Verify(Recordings),
+}
+
+#[derive(clap::Args)]
+struct Recordings {
+    /// The table of the server's messages, if it is not the one `.tsv` file beside the folder
+    #[arg(long)]
+    table: Option<PathBuf>,
+    /// The folder with all definitions
+    definitions: PathBuf,
+    /// Recordings: each is a `ws-dtrace.txt`, or its folder
+    #[arg(required = true, value_name = "RECORDING")]
+    recordings: Vec<PathBuf>,
 }
 
 #[derive(clap::Args)]
@@ -80,6 +98,12 @@ fn main() -> anyhow::Result<ExitCode> {
         Command::Check { table, paths } => {
             check_paths(&paths.paths, table.as_deref(), &mut report)?;
         }
+        Command::Count(recordings) => {
+            if write_counts(&recordings, &mut report)? {
+                verify(&recordings, &mut report)?;
+            }
+        }
+        Command::Verify(recordings) => verify(&recordings, &mut report)?,
         Command::Export { table, definitions } => {
             write_export(&definitions, table.as_deref(), &mut report)?;
         }
@@ -164,6 +188,73 @@ fn check_paths(paths: &[PathBuf], table: Option<&Path>, report: &mut Report) -> 
         }
     }
     Ok(())
+}
+
+/// Gives `each` what the recordings have, with the definitions.
+fn with_recordings(
+    Recordings {
+        table,
+        definitions,
+        recordings,
+    }: &Recordings,
+    report: &mut Report,
+    each: impl FnOnce(&mut Report, &Recorded<'_>) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    let Some(Loaded { definitions, .. }) = report.ok(load(definitions, table.as_deref())) else {
+        return Ok(());
+    };
+    let Some(traces) = report.ok(Traces::read(&definitions, recordings)) else {
+        return Ok(());
+    };
+    let layouts = Layouts::new(&definitions);
+    match Recorded::new(&layouts, &traces) {
+        Ok(recorded) => each(report, &recorded),
+        Err(problems) => {
+            for (source, errors) in &problems {
+                report.show_all(errors, source);
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Writes the files in `counts/`. Tells whether all of them are written.
+fn write_counts(recordings: &Recordings, report: &mut Report) -> anyhow::Result<bool> {
+    let folder = recordings.definitions.join("counts");
+    let before = report.errors();
+    with_recordings(recordings, report, |report, recorded| {
+        for (name, text) in recorded.counts() {
+            let path = folder.join(format!("{name}.toml"));
+            let result = if path.exists() {
+                replace(&path, &text)
+            } else {
+                std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&path, &text))
+            };
+            match result {
+                Ok(()) => writeln!(std::io::stdout(), "wrote {}", path.display())?,
+                Err(error) => {
+                    let message = format!("can't write this: {error}");
+                    report.show_without_place(&message, Some(&path), None);
+                }
+            }
+        }
+        Ok(())
+    })?;
+    Ok(report.errors() == before)
+}
+
+fn verify(recordings: &Recordings, report: &mut Report) -> anyhow::Result<()> {
+    with_recordings(recordings, report, |report, recorded| {
+        let problems = recorded.verify();
+        for (source, errors) in &problems {
+            report.show_all(errors, source);
+        }
+        if problems.is_empty() {
+            let routines = recorded.routines();
+            writeln!(std::io::stdout(), "verify: ok, {routines} routines")?;
+        }
+        Ok(())
+    })
 }
 
 /// Writes everything as JSON, or nothing after an error.

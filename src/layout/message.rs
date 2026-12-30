@@ -6,7 +6,7 @@ use super::{ItemType, Items, Layouts, Misfit, limited, limited_integer, padded};
 use crate::ast::{Answer, Field, FieldType, List, Routine};
 use crate::definitions::Way;
 use crate::diagnostic::Diagnostic;
-use crate::words::{AttributeWord, GenericType, NumberType, PlainType};
+use crate::words::{AttributeWord, GenericType, NumberType, PlainType, TypeKind};
 
 /// What a part of a message is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -195,6 +195,40 @@ impl<'a> Layouts<'a> {
                 })?;
         }
         Ok(Some(builder.finish()))
+    }
+
+    /// Whether the values of a field are worth writing down, and may be. A text could name a person or a file, so it is written
+    /// only where a definition says so.
+    #[must_use]
+    pub fn is_counted(&self, role: Role, field: PartField<'_>) -> bool {
+        let (Some(field), Some(items)) = (field.written(), field.items()) else {
+            // A string's offset word is counted, and its length is not.
+            return matches!(field, PartField::TextOffset(_));
+        };
+        if role == Role::Port || matches!(field.ty, Some(FieldType::SizeOf(_))) {
+            return false;
+        }
+        let definition = self.types.definition(&items.ty);
+        let of_type = definition.and_then(|definition| definition.front.attributes.tally());
+        let is_plain = !matches!(items.ty, ItemType::Plain(PlainType::Str | PlainType::Bytes))
+            && !definition.is_some_and(|definition| {
+                matches!(definition.kind, TypeKind::Blob | TypeKind::Struct)
+            });
+        let of_field = field.front.attributes.tally();
+        of_field.or(of_type).unwrap_or(is_plain)
+    }
+
+    /// Whether the values of a field are easier to read in hexadecimal.
+    #[must_use]
+    pub fn is_hex(&self, field: PartField<'_>) -> bool {
+        let of_field = field
+            .written()
+            .and_then(|field| field.front.attributes.hex());
+        let of_type = || {
+            let definition = self.types.definition(&field.items()?.ty)?;
+            definition.front.attributes.hex()
+        };
+        of_field.or_else(of_type).unwrap_or(false)
     }
 
     /// Adds a field of the body.

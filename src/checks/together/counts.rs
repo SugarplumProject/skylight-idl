@@ -7,13 +7,13 @@ use std::collections::BTreeMap;
 use toml::Spanned;
 
 use super::Checker;
-use crate::ast::{FieldType, List, ValueNumber};
+use crate::ast::{List, ValueNumber};
 use crate::definitions::{Counts, RoutineCounts, Seen, Status, Way};
 use crate::diagnostic::Diagnostic;
 use crate::layout::{ItemType, Message, PartField, Role};
 use crate::source::Span;
 use crate::value::Value;
-use crate::words::{PlainType, TypeKind};
+use crate::words::TypeKind;
 
 impl<'a> Checker<'a> {
     pub(super) fn of_counts(&self, recording: &str, counts: &Counts) -> Vec<Diagnostic> {
@@ -120,26 +120,6 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Whether the values of a field are worth writing down, and may be. A text could name a person or a file, so it is written
-    /// only where a definition says so.
-    fn is_counted(&self, role: Role, field: PartField<'_>) -> bool {
-        let (Some(field), Some(items)) = (field.written(), field.items()) else {
-            // A string's offset word is counted, and its length is not.
-            return matches!(field, PartField::TextOffset(_));
-        };
-        if role == Role::Port || matches!(field.ty, Some(FieldType::SizeOf(_))) {
-            return false;
-        }
-        let definition = self.layouts.types.definition(&items.ty);
-        let of_type = definition.and_then(|definition| definition.front.attributes.tally());
-        let is_plain = !matches!(items.ty, ItemType::Plain(PlainType::Str | PlainType::Bytes))
-            && !definition.is_some_and(|definition| {
-                matches!(definition.kind, TypeKind::Blob | TypeKind::Struct)
-            });
-        let of_field = field.front.attributes.tally();
-        of_field.or(of_type).unwrap_or(is_plain)
-    }
-
     fn seen(
         &self,
         role: Role,
@@ -148,7 +128,7 @@ impl<'a> Checker<'a> {
         answered: u64,
         bad: &mut impl FnMut(String),
     ) {
-        if !self.is_counted(role, field) {
+        if !self.layouts.is_counted(role, field) {
             bad("its values are not to be written down (`tally`)".to_owned());
         }
         if seen.distinct.is_some() {

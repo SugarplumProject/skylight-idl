@@ -6,7 +6,7 @@
 //! One file is read by [`parser`] and checked by [`checks::check`]. All files together are [`definitions::Definitions`], which
 //! [`folder::load`] reads from a disk:
 //! [`checks::check_all`] checks them, [`layout`] says where each field is, [`decode`] reads bytes, and [`export`] writes it all.
-//! Three formats are known by name, which `known` says more about.
+//! [`recordings`] counts what recordings have, and compares it. Three formats are known by name, which `known` says more about.
 //!
 //! ```
 //! use skylight_idl::source::Source;
@@ -35,6 +35,7 @@ pub mod layout;
 mod lexer;
 mod old_words;
 pub mod parser;
+pub mod recordings;
 pub mod source;
 pub mod value;
 pub mod words;

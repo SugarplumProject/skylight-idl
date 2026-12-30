@@ -382,7 +382,9 @@ fn a_routine_without_counts_is_only_noted() {
     assert_eq!(set.problems(), [""; 0]);
     assert_eq!(
         notes(&set),
-        ["not counted in `one`: DrawArea, SetArea, GetBoard and 6 more. `verify --write` does it"]
+        [
+            "not counted in `one`: DrawArea, SetArea, GetBoard and 6 more. `skylight-idl count` does it"
+        ]
     );
 }
 

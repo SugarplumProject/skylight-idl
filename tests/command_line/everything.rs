@@ -24,7 +24,7 @@ fn files(folder: &Path) -> Vec<PathBuf> {
 }
 
 /// A copy of the folder with the definitions and the table.
-fn copy(name: &str) -> Folder {
+pub(crate) fn copy(name: &str) -> Folder {
     let texts: Vec<_> = files(Path::new(DATA))
         .into_iter()
         .map(|path| {
@@ -43,7 +43,7 @@ fn copy(name: &str) -> Folder {
 impl Folder {
     /// Puts another text in one place of a file.
     #[track_caller]
-    fn replace(&self, path: &str, old: &str, new: &str) {
+    pub(crate) fn replace(&self, path: &str, old: &str, new: &str) {
         let text = self.read(path);
         assert!(text.contains(old), "{old:?} is not in {path}");
         fs::write(self.0.join(path), text.replacen(old, new, 1)).expect("the file");
@@ -69,7 +69,7 @@ fn what_was_not_counted_is_noted() {
         "[SetArea]\nsamples = 1\n",
         "",
     );
-    let note = "note: not counted in `one`: SetArea. `verify --write` does it\n";
+    let note = "note: not counted in `one`: SetArea. `skylight-idl count` does it\n";
     assert_eq!(
         folder.run(&["check", "definitions"], ""),
         done(&format!("{note}{FINE}"))

@@ -12,11 +12,15 @@ The language is described in [`docs/SYNTAX.md`](docs/SYNTAX.md). The tool knows 
 skylight-idl check definitions            # tell what is wrong
 skylight-idl fmt definitions              # write each file in its one form
 skylight-idl fmt --check definitions      # only tell which files have another form
+skylight-idl verify definitions RECORDING…  # compare the counts, facts and examples with recordings
+skylight-idl count definitions RECORDING…   # write what recordings have to `counts/`, then verify
 skylight-idl export definitions           # write everything about the messages as JSON, with their layouts
 skylight-idl json definitions             # write only what the files say as JSON
 ```
 
 A path is a file, or a folder that is searched for `.sky` files. `-` is standard input. The top folder of the definitions needs a file `syntax.sky` with the version of the language in it. The top folder of the definitions has a `recordings.toml`. For that folder, `check` also compares the files with each other, with the counts and the vectors in TOML, and with the table of the server's messages. For a folder below it or a single file it checks only each file alone, and says so. `export` needs the top folder. The table is the one `.tsv` file beside the folder, or the one behind `--table`. The tool names a routine that was not counted in a recording, which is no error.
+
+`verify` and `count` need recordings of WindowServer's messages, which are private. Each is the `ws-dtrace.txt` of Sugarplum's probe in a folder that `recordings.toml` names, or that folder. Those that are counted together have to be there together.
 
 Errors go to standard error, and the exit status is 1 if there are any. Of each file, the first 20 errors are shown, and how many more there are. `NO_COLOR` turns the colors off.
 
@@ -45,6 +49,7 @@ for (name, document) in &loaded.definitions.routines {
 - `folder` reads a folder with its table and says which files that were, for a build script. It checks each file alone, and `checks::check_all` compares them.
 - `parser` reads one file into the types of `ast`, `checks` finds what is wrong with it, and `formatter` writes it again.
 - `definitions` holds all files together. It also says what was seen in all recordings (`Definitions::seen`).
+- `recordings` reads recordings, counts what they have of each routine, and compares the definitions with them.
 - `layout` says where each field is, and `decode` reads bytes with that. `layout::Types` also answers for a type with an argument, such as `Rect<Points<f32>>`: its size, its numbers, and its fields with the argument in place of the parameter.
 
 `json` and `export` are only for the time until the programs that read JSON are gone ([SugarplumProject/sugarplum#225](https://github.com/SugarplumProject/sugarplum/issues/225)).
