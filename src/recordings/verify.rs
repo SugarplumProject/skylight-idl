@@ -2,7 +2,7 @@
 
 use toml::Spanned;
 
-use super::count::{Counted, order};
+use super::count::{Counted, is_same, order};
 use super::samples::{Recorded, RecordedRoutine, Sample, status};
 use super::trace::RecordedCall;
 use crate::ast::{Answer, Common, Condition, List, Literal, Path, Property};
@@ -256,42 +256,64 @@ fn compare(
     let routine = Span::from(name.span());
     let name = name.get_ref();
     let mut differ = |what: &str, counted: String, written: String| {
-        if counted != written {
-            let message = format!("{name}: {what} is {counted}, and this file has {written}");
-            found.push(Diagnostic::error(routine, message));
-        }
+        let message = format!("{name}: {what} is {counted}, and this file has {written}");
+        found.push(Diagnostic::error(routine, message));
     };
-    differ(
-        "`samples`",
-        counted.samples.to_string(),
-        written.samples.to_string(),
-    );
-    let sizes = |sizes: &Option<Vec<u64>>| format!("{:?}", sizes.as_deref().unwrap_or_default());
-    differ("`sizes`", sizes(&counted.sizes), sizes(&written.sizes));
-    differ(
-        "`reply_sizes`",
-        sizes(&counted.reply_sizes),
-        sizes(&written.reply_sizes),
-    );
-    let refused = |counted: &Counted| format!("{:?}", counted.refused);
-    differ("`refused`", refused(counted), refused(written));
+    if counted.samples != written.samples {
+        let (counted, written) = (counted.samples, written.samples);
+        differ("`samples`", counted.to_string(), written.to_string());
+    }
+    for (what, counted, written) in [
+        ("`sizes`", &counted.sizes, &written.sizes),
+        ("`reply_sizes`", &counted.reply_sizes, &written.reply_sizes),
+    ] {
+        // A file does not tell none from an empty list.
+        let sizes = |sizes: &'_ Option<Vec<u64>>| sizes.clone().unwrap_or_default();
+        let (counted, written) = (sizes(counted), sizes(written));
+        if counted != written {
+            differ(what, format!("{counted:?}"), format!("{written:?}"));
+        }
+    }
+    if counted.refused != written.refused {
+        let shown = |counted: &Counted| format!("{:?}", counted.refused);
+        differ("`refused`", shown(counted), shown(written));
+    }
     for way in Way::ALL {
         let (counted, written) = (counted.seen(way), written.seen(way));
         let more = written.keys().filter(|field| !counted.contains_key(*field));
         for field in counted.keys().chain(more) {
-            let shown = |seen: Option<&Seen>| seen.map_or_else(|| "nothing".to_owned(), say);
-            let what = format!("{way} `{field}`");
-            differ(&what, shown(counted.get(field)), shown(written.get(field)));
+            let (counted, written) = (counted.get(field), written.get(field));
+            let is_right = match (counted, written) {
+                (Some(counted), Some(written)) => is_same(counted, written),
+                _ => false,
+            };
+            if !is_right {
+                let shown = |seen: Option<&Seen>| seen.map_or_else(|| "nothing".to_owned(), say);
+                let what = format!("{way} `{field}`");
+                differ(&what, shown(counted), shown(written));
+            }
         }
     }
 }
 
 /// The values of a field in one line.
 fn say(seen: &Seen) -> String {
+    /// A text is in quotes, so that `"1"` is not taken for `1`.
+    fn shown(value: &Value) -> String {
+        match value {
+            Value::Text(text) => format!("{text:?}"),
+            Value::List(values) => {
+                let values: Vec<_> = values.iter().map(shown).collect();
+                format!("[{}]", values.join(", "))
+            }
+            Value::Integer(_) | Value::Float(_) => value.to_string(),
+        }
+    }
+
     let mut parts: Vec<_> = seen
         .values
         .iter()
-        .map(|(value, count)| format!("{value} ({count})"))
+        .map(|(value, count)| format!("{} ({count})", shown(value)))
         .collect();
     parts.extend(
         seen.distinct

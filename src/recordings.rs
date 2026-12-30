@@ -35,12 +35,11 @@ pub struct Traces {
 }
 
 impl Traces {
-    /// Reads recordings. A path is a `ws-dtrace.txt` or its folder.
-    ///
-    /// # Errors
-    ///
-    /// If one can't be read, if `recordings.toml` does not have it, or if only a part of the runs is there that are counted together.
-    pub fn read(definitions: &Definitions, paths: &[PathBuf]) -> Result<Self, Vec<Problem>> {
+    /// Reads recordings. A path is a `ws-dtrace.txt` or its folder. It goes on after a problem, so there are the recordings without
+    /// one, and all problems: one can't be read, `recordings.toml` does not have it, or only a part of the runs is there that are
+    /// counted together.
+    #[must_use]
+    pub fn read(definitions: &Definitions, paths: &[PathBuf]) -> (Self, Vec<Problem>) {
         let recordings = &definitions.recordings.content;
         let mut problems = Vec::new();
         let mut runs = IndexMap::new();
@@ -68,7 +67,7 @@ impl Traces {
             }
             if recording.files.iter().all(|file| runs.contains_key(file)) {
                 complete.insert(name.clone(), recording.files.clone());
-            } else if problems.is_empty() {
+            } else {
                 let message = format!("`{name}` needs all of {}", recording.files.join(", "));
                 problems.push(Problem::Whole {
                     message,
@@ -77,14 +76,8 @@ impl Traces {
                 });
             }
         }
-        if problems.is_empty() {
-            Ok(Self {
-                runs,
-                recordings: complete,
-            })
-        } else {
-            Err(problems)
-        }
+        let recordings = complete;
+        (Self { runs, recordings }, problems)
     }
 
     /// The calls of a recording, in all of its runs. Each comes with the name of its run.

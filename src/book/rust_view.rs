@@ -239,7 +239,11 @@ impl<'a> Entries<'a> {
         let code = structure(&format!("{} {name}", tag("em", "pub struct")), lines, ";");
         let search = self.rust_docs.map(|docs| {
             let address = format!("{docs}?search=struct:{name}&go_to_first=true");
-            classed("p", "note", link(&address, name))
+            classed(
+                "p",
+                "note",
+                format!("In our code: {}", link(&address, name)),
+            )
         });
         block_of(&code, varies, &search.unwrap_or_default())
     }

@@ -165,6 +165,6 @@ fn a_struct_has_a_link_to_ours() {
     book.options["rust-docs"] = "https://example.org/index.html".into();
     has(
         &book.page("things/a.md"),
-        "<p class=\"note\"><a href=\"https://example.org/index.html?search=struct:GetThingReply&amp;go_to_first=true\">GetThingReply</a></p>",
+        "<p class=\"note\">In our code: <a href=\"https://example.org/index.html?search=struct:GetThingReply&amp;go_to_first=true\">GetThingReply</a></p>",
     );
 }

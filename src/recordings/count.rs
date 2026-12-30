@@ -161,6 +161,15 @@ fn count_values(values: impl Iterator<Item = Value>, all: usize) -> Seen {
     }
 }
 
+/// Whether a field has the same values as often, in the same order.
+pub(super) fn is_same(one: &Seen, other: &Seen) -> bool {
+    let mut pairs = one.values.iter().zip(&other.values);
+    one.distinct == other.distinct
+        && one.not_saved == other.not_saved
+        && one.values.len() == other.values.len()
+        && pairs.all(|((one, count), (other, times))| count == times && order(one, other).is_eq())
+}
+
 /// The order of two values. An integer and a float are equal if they are the same number.
 pub(super) fn order(one: &Value, other: &Value) -> Ordering {
     /// The place of a kind among the others.
@@ -215,6 +224,27 @@ mod tests {
         let seen = count_values(integers([3, 1, 2, 2, 1]), 7);
         let wanted = [(1, 2), (2, 2), (3, 1)].map(|(value, count)| (Value::Integer(value), count));
         assert_eq!((&seen.values[..], seen.not_saved), (&wanted[..], 2));
+    }
+
+    #[test]
+    fn values_are_compared_as_what_they_are() {
+        let seen = |value: Value| Seen {
+            values: vec![(value, 2)],
+            ..Seen::default()
+        };
+        let text = || Value::Text("1".to_owned());
+        let one = seen(Value::Integer(1));
+        assert!(is_same(&one, &seen(Value::Integer(1))));
+        assert!(is_same(&one, &seen(Value::Float(1.0))));
+        assert!(!is_same(&one, &seen(text())));
+        let list = |value| seen(Value::List(vec![value]));
+        assert!(!is_same(&list(text()), &list(Value::Integer(1))));
+        assert!(!is_same(&one, &Seen::default()));
+        let missing = Seen {
+            not_saved: 1,
+            ..one.clone()
+        };
+        assert!(!is_same(&one, &missing));
     }
 
     #[test]

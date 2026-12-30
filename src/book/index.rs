@@ -1,16 +1,16 @@
 //! The list of all routines.
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 
 use super::PageError;
 use super::Subsystem;
 use super::html::{block, classed, escape, listing, tag, with};
 use super::marks::{legend_of_routines, marks_of_routine};
-use super::routines::port_pills;
+use super::routines::{port_pills, ports};
 use super::show::{Entries, text_of};
 use crate::ast::{Answer, Common, List, Routine};
 use crate::definitions::{Row, Table};
-use crate::words::Evidence;
+use crate::words::{Evidence, Word};
 
 /// The filter of the list. It is hidden until a script makes it work.
 fn finder() -> String {
@@ -112,6 +112,16 @@ impl<'a> Entries<'a> {
                 listing(&each.collect::<Vec<_>>())
             );
         }
+        let left_out = table.rows.values().map(|row| row.subsystem.as_str());
+        let left_out = left_out.filter(|part| !subsystems.iter().any(|each| each.is(part)));
+        let left_out: IndexSet<_> = left_out.collect();
+        if !left_out.is_empty() {
+            let left_out: Vec<_> = left_out.into_iter().map(ToOwned::to_owned).collect();
+            return Err(PageError::new(format!(
+                "`subsystems` in book.toml leaves out {}, which the message table has",
+                listing(&left_out)
+            )));
+        }
         let mut parts = vec![intro, legend_of_routines(), finder()];
         for subsystem in subsystems {
             let rows = self.subsystem(table, subsystem, not_typed)?;
@@ -123,24 +133,45 @@ impl<'a> Entries<'a> {
         Ok(parts.join("\n\n"))
     }
 
+    /// Whether the port of a part is one that its routines are on. Not all of them have to be: a part can have two ports. Without a
+    /// definition of a routine nobody knows.
+    fn check_port(
+        &self,
+        Subsystem { name: title, port }: &Subsystem,
+        rows: &[(&String, &Row)],
+    ) -> Result<(), PageError> {
+        let routines = &self.layouts.definitions.routines;
+        let defined = rows.iter().filter_map(|(name, _)| routines.get(*name));
+        let defined = defined.flat_map(|document| ports(&document.content.routine));
+        let defined: IndexSet<_> = defined.map(|port| port.word()).collect();
+        if defined.is_empty() || port.is_some_and(|port| defined.contains(port.word())) {
+            return Ok(());
+        }
+        let own = port.map_or("no port", Word::word);
+        let defined: Vec<_> = defined.into_iter().map(ToOwned::to_owned).collect();
+        Err(PageError::new(format!(
+            "`subsystems` in book.toml has {own} for {title}, and its routines are on {}",
+            listing(&defined)
+        )))
+    }
+
     fn subsystem(
         &self,
         table: &Table,
-        Subsystem { name: title, port }: &Subsystem,
+        subsystem: &Subsystem,
         not_typed: &IndexMap<&str, Evidence>,
     ) -> Result<String, PageError> {
-        let is_in = |row: &Row| {
-            let own = row.subsystem.strip_suffix("_subsystem");
-            own.unwrap_or(&row.subsystem).ends_with(title)
-        };
+        let Subsystem { name: title, port } = subsystem;
         let rows = table.rows.iter();
-        let mut rows: Vec<_> = rows.filter(|(_, row)| is_in(row)).collect();
+        let rows = rows.filter(|(_, row)| subsystem.is(&row.subsystem));
+        let mut rows: Vec<_> = rows.collect();
         rows.sort_by_key(|(_, row)| row.id);
         let (Some((_, first)), Some((_, last))) = (rows.first(), rows.last()) else {
             return Err(PageError::new(format!(
                 "the message table has no part {title}"
             )));
         };
+        self.check_port(subsystem, &rows)?;
         let ids = format!("{} to {}", first.id, last.id);
         let mut documented = 0;
         let mut items = String::new();

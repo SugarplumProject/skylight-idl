@@ -85,7 +85,7 @@ impl<'a> Entries<'a> {
             attributes.source(),
             attributes.found_in(),
         ) {
-            let (called, place) = (tag("code", &name.value), &place.value);
+            let (called, place) = (tag("code", escape(&name.value)), escape(&place.value));
             let known = |evidence| format!("Apple's name: {called} {} {place}", mark(evidence));
             let says = match source {
                 NameSource::Header => known(Evidence::Header),

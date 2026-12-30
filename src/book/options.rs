@@ -27,7 +27,7 @@ pub struct Options {
     /// The words that an "Our server" note can start with.
     #[serde(default)]
     pub statuses: Vec<String>,
-    /// The parts of the message table, in the order of the list of all routines.
+    /// The parts of the message table, in the order of the list of all routines. It needs all of them.
     #[serde(default)]
     pub subsystems: Vec<Subsystem>,
 }
@@ -38,9 +38,18 @@ pub struct Options {
 pub struct Subsystem {
     /// Its name, which is the end of the one in the table without `_subsystem`.
     pub name: String,
-    /// The port that serves it. The messages of one without a port go to a client.
+    /// The port that serves it, or the main one of several: some routine of it has to be on that port. The messages of one without a
+    /// port go to a client.
     #[serde(default, deserialize_with = "port")]
     pub port: Option<PortName>,
+}
+
+impl Subsystem {
+    /// Whether it is this part of the table.
+    pub(super) fn is(&self, part: &str) -> bool {
+        let part = part.strip_suffix("_subsystem").unwrap_or(part);
+        part.ends_with(&self.name)
+    }
 }
 
 impl Options {

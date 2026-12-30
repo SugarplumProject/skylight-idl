@@ -19,7 +19,7 @@ skylight-idl book                         # put them into the pages of a book, a
 
 A path is a file, or a folder that is searched for `.sky` files. `-` is standard input. The top folder of the definitions needs a file `syntax.sky` with the version of the language in it. The top folder of the definitions has a `recordings.toml`. For that folder, `check` also compares the files with each other, with the counts and the vectors in TOML, and with the table of the server's messages. For a folder below it or a single file it checks only each file alone, and says so. The table is the one `.tsv` file beside the folder, or the one behind `--table`. The tool names a routine that was not counted in a recording, which is no error.
 
-`verify` and `count` need recordings of WindowServer's messages, which are private. Each is the `ws-dtrace.txt` of Sugarplum's probe in a folder that `recordings.toml` names, or that folder. Those that are counted together have to be there together.
+`verify` and `count` need recordings of WindowServer's messages, which are private. Each is the `ws-dtrace.txt` of Sugarplum's probe in a folder that `recordings.toml` names, or that folder. Those that are counted together have to be there together. If one can't be read, `verify` still compares the others and then fails, and `count` writes nothing.
 
 Errors go to standard error, and the exit status is 1 if there are any. Of each file, the first 20 errors are shown, and how many more there are. `NO_COLOR` turns the colors off.
 

@@ -1,5 +1,8 @@
 //! The lists on pages of their own.
 
+use std::fs;
+use std::path::Path;
+
 use crate::{Book, below, has};
 
 #[test]
@@ -48,10 +51,18 @@ fn every_routine_of_the_table_is_listed() {
 
 #[test]
 fn the_messages_to_a_client_have_names_of_their_own() {
+    let table = Path::new(env!("CARGO_TARGET_TMPDIR")).join("with_a_client.tsv");
+    let rows = include_str!("../data/made-up.tsv");
+    let sent = "CGYThing_subsystem\t110\t0\tSendThing\t1\t0\t0\t24\t24\tfixed\tno\n";
+    fs::write(&table, format!("{rows}{sent}")).unwrap();
     let mut book = Book::new().with("all.md", "{{routines}}");
-    book.options["subsystems"] = serde_json::json!([{ "name": "S" }]);
+    book.options["table"] = table.to_str().unwrap().into();
+    let server = serde_json::json!({ "name": "S", "port": "connection" });
+    book.options["subsystems"] = serde_json::json!([server]);
+    book.fails("leaves out CGYThing_subsystem, which the message table has");
+    book.options["subsystems"] = serde_json::json!([server, { "name": "CGYThing" }]);
     let page = book.page("all.md");
-    has(&page, "<li id=\"s-110\">");
+    has(&page, "<li id=\"cgything-110\">");
     has(&page, "<span class=\"pill plain\">sent to a client</span>");
 }
 

@@ -189,3 +189,23 @@ fn what_is_no_book_is_an_error() {
         assert!(error.contains(expected), "{error}");
     }
 }
+
+/// mdBook and its themes have styles for these classes, which would change an entry.
+#[test]
+fn no_class_is_the_name_of_a_theme() {
+    const TAKEN: [&str; 10] = [
+        "light", "rust", "coal", "navy", "ayu", "js", "content", "page", "header", "section",
+    ];
+    let lists = "{{routines}}\n\n{{pages}}\n\n{{unknowns}}\n\n{{find}}";
+    let pages = Book::new().with("lists.md", lists).build().expect("a book");
+    let pages = pages.concat();
+    let classes = pages.split("class=\"").skip(1);
+    let classes: Vec<_> = classes
+        .filter_map(|text| text.split_once('"'))
+        .flat_map(|(names, _)| names.split(' '))
+        .collect();
+    assert!(classes.contains(&"entry") && classes.contains(&"find"));
+    for name in TAKEN {
+        assert!(!classes.contains(&name), "{name}");
+    }
+}

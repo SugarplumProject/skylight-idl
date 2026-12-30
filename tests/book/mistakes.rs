@@ -1,5 +1,8 @@
 //! Pages that don't fit the definitions.
 
+use std::fs;
+use std::path::Path;
+
 use serde_json::json;
 
 use crate::{Book, entry};
@@ -90,8 +93,35 @@ fn the_options_are_checked() {
         book.options[key] = value;
         book
     };
-    with("subsystems", json!([{ "name": "T" }])).fails("all.md: the message table has no part T");
+    with(
+        "subsystems",
+        json!([{ "name": "S", "port": "connection" }, { "name": "T" }]),
+    )
+    .fails("all.md: the message table has no part T");
     with("subsystems", json!([{ "name": "S", "port": "other" }])).fails("no port `other`: it is ");
+    let has = |port: &str| {
+        format!(
+            "all.md: `subsystems` in book.toml has {port} for T, and its routines are on connection"
+        )
+    };
+    // A part with a single routine that has a definition, beside the other one.
+    let table = Path::new(env!("CARGO_TARGET_TMPDIR")).join("two_parts.tsv");
+    let rows = include_str!("../data/made-up.tsv").replace("S\t100", "T\t100");
+    fs::write(&table, rows).unwrap();
+    let mut book = Book::new().with("all.md", "{{routines}}");
+    book.options["table"] = table.to_str().unwrap().into();
+    for (part, wanted) in [
+        (json!({ "name": "T", "port": "session" }), has("session")),
+        (json!({ "name": "T" }), has("no port")),
+    ] {
+        book.options["subsystems"] = json!([{ "name": "S", "port": "connection" }, part]);
+        book.fails(&wanted);
+    }
+    // One of the ports is enough.
+    let parts = json!([{ "name": "S", "port": "session" }, { "name": "T", "port": "connection" }]);
+    book.options["subsystems"] = parts;
+    book.page("all.md");
+    with("subsystems", json!([])).fails("all.md: `subsystems` in book.toml leaves out S, which ");
     with("definitions", json!("nowhere")).fails("nowhere");
     with("definitions", json!(null)).fails("[preprocessor.definitions]: ");
 }

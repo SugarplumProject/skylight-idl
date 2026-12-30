@@ -211,7 +211,7 @@ fn check_paths(paths: &[PathBuf], table: Option<&Path>, report: &mut Report) -> 
     Ok(())
 }
 
-/// Gives `each` what the recordings have, with the definitions.
+/// Gives `each` what the recordings have, with the definitions, and shows which recordings have a problem.
 fn with_recordings(
     Recordings {
         table,
@@ -224,9 +224,10 @@ fn with_recordings(
     let Some(Loaded { definitions, .. }) = report.ok(load(definitions, table.as_deref())) else {
         return Ok(());
     };
-    let Some(traces) = report.ok(Traces::read(&definitions, recordings)) else {
-        return Ok(());
-    };
+    let (traces, problems) = Traces::read(&definitions, recordings);
+    for problem in &problems {
+        report.show_problem(problem);
+    }
     let layouts = Layouts::new(&definitions);
     match Recorded::new(&layouts, &traces) {
         Ok(recorded) => each(report, &recorded),
@@ -244,6 +245,9 @@ fn write_counts(recordings: &Recordings, report: &mut Report) -> anyhow::Result<
     let folder = recordings.definitions.join("counts");
     let before = report.errors();
     with_recordings(recordings, report, |report, recorded| {
+        if report.errors() > before {
+            return Ok(());
+        }
         for (name, text) in recorded.counts() {
             let path = folder.join(format!("{name}.toml"));
             let result = if path.exists() {
@@ -270,7 +274,8 @@ fn verify(recordings: &Recordings, report: &mut Report) -> anyhow::Result<()> {
         for (source, errors) in &problems {
             report.show_all(errors, source);
         }
-        if problems.is_empty() {
+        // A recording with a problem is not compared.
+        if report.errors() == 0 {
             let routines = recorded.routines();
             writeln!(std::io::stdout(), "verify: ok, {routines} routines")?;
         }

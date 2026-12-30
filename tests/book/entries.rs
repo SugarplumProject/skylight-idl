@@ -133,7 +133,7 @@ fn a_type_says_what_it_is() {
     let tags = ty("Tags");
     has(
         &tags,
-        "Called <code>CGThingTags</code> in a header from the community, CGSThing.h",
+        "Called <code>CGThing&lt;Tags&gt;</code> in a header from the community, CGS&amp;Thing.h",
     );
     has(
         &tags,

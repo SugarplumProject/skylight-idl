@@ -293,6 +293,41 @@ fn a_recording_that_nothing_names_is_an_error() {
 }
 
 #[test]
+fn the_other_recordings_are_compared_after_a_problem() {
+    let folder = recorded("one_of_two");
+    let recordings = "definitions/recordings.toml";
+    let text = folder.read(recordings);
+    let second = text.replace("[one]", "[two]").replace("rec-", "other-");
+    fs::write(folder.0.join(recordings), format!("{text}\n{second}")).unwrap();
+    let path = "definitions/counts/one.toml";
+    folder.replace(
+        path,
+        "mode = { values = [[1, 2]] }",
+        "mode = { values = [[\"1\", 2]] }",
+    );
+    let before = folder.read(path);
+    let runs = ["other-a", BOTH[0], BOTH[1]];
+    let (is_fine, output, errors) = folder.with("verify", &runs);
+    assert!(!is_fine && output.is_empty(), "{output}");
+    // Values are compared as what they are: a text is no number.
+    for wanted in [
+        "error: can't read this: ",
+        "error: GetThing: reply `mode` is 1 (2), and this file has \"1\" (2)",
+    ] {
+        assert!(errors.contains(wanted), "{errors}");
+    }
+    // The counts are not written by halves.
+    let (is_fine, output, _) = folder.with("count", &runs);
+    assert!(!is_fine && output.is_empty(), "{output}");
+    assert_eq!(folder.read(path), before);
+    // If nothing else is wrong, it still fails.
+    folder.replace(path, "\"1\"", "1");
+    let (is_fine, output, errors) = folder.with("verify", &runs);
+    assert!(!is_fine && output.is_empty(), "{output}");
+    assert_eq!(errors.matches("error: ").count(), 1, "{errors}");
+}
+
+#[test]
 fn a_call_with_another_layout_is_an_error() {
     let folder = recorded("other_layout");
     let path = "definitions/routines/things/GetThing.sky";
