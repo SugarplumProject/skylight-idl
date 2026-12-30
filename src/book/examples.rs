@@ -38,7 +38,7 @@ impl<'a> Entries<'a> {
             let call = read_vector(self.layouts, routine, vector)
                 .map_err(|Misfit(message)| PageError::new(message).of(vector.name.get_ref()))?;
             if let Some(message) = call.message(way) {
-                examples.push(self.example(way, vector, message)?);
+                examples.push(self.example((&routine.name.value, way), vector, message)?);
             }
         }
         if examples.is_empty() {
@@ -50,7 +50,7 @@ impl<'a> Entries<'a> {
 
     fn example(
         &self,
-        way: Way,
+        (routine, way): (&str, Way),
         vector: &Vector,
         message: &ReadMessage<'a>,
     ) -> Result<String, PageError> {
@@ -113,6 +113,8 @@ impl<'a> Entries<'a> {
         if vector.no_reply == Some(true) {
             caption += " The recording lacks the reply.";
         }
-        Ok(classed("p", "note", caption) + &classed("div", "wire dump", blocks + &below))
+        let dump = classed("div", "wire dump", blocks + &below);
+        let value = self.message_value(routine, way, message)?;
+        Ok(classed("p", "note", caption) + &dump + &value)
     }
 }

@@ -11,10 +11,10 @@ use super::panels::not_known;
 use super::parts::{Cell, Kind, dumped, strip};
 use super::routines::{port_pills, ports};
 use super::show::{Entries, Names, evidence_of, field_name, show, text_of, topic, words};
-use crate::ast::{Field, FieldType, Format, List, Page, PortPath, Senders};
+use crate::ast::{Field, FieldType, Format, Layout, List, Page, PortPath, Senders};
 use crate::decode::{FormatPiece, examples, read_format};
 use crate::definitions::{Document, FiledRoutine};
-use crate::known::REGION;
+use crate::known::{REGION, is_record};
 use crate::layout::{Block, BlockPart, Place};
 use crate::value::Value;
 use crate::words::{Access, AttributeWord, FormatKind};
@@ -104,13 +104,19 @@ impl<'a> Entries<'a> {
         if let Some(page) = page {
             parts.push(self.page(page)?);
         }
-        for (layout, block) in &layouts {
-            parts.push(self.layout(layout, block, &names, page.is_some())?);
+        let first = layouts.first().filter(|_| is_record(name));
+        let first = first.map(|(_, block)| block);
+        for (index, (layout, block)) in layouts.iter().enumerate() {
+            let rust = match first {
+                Some(first) if index == 0 => self.record_declaration(name, first)?,
+                _ => String::new(),
+            };
+            parts.push(self.layout((layout, block), &names, page.is_some(), &rust)?);
         }
         if page.is_some() && layouts.is_empty() {
             parts.push(tag("p", "Nothing on this page is decoded."));
         }
-        parts.extend(self.format_examples(name)?);
+        parts.extend(self.format_examples(name, first)?);
         parts.extend(self.said(name, format, &names)?);
         block(&parts)
     }
@@ -213,13 +219,14 @@ impl<'a> Entries<'a> {
         block(&[classed("ul", "handout", inner)])
     }
 
-    /// One layout of a format. Its rows have an offset, or the number of an event's field, or the bits of a word.
+    /// One layout of a format. Its rows have an offset, or the number of an event's field, or the bits of a word. `below`
+    /// is the HTML behind them.
     fn layout(
         &self,
-        layout: &'a crate::ast::Layout,
-        parts: &Block<'a>,
+        (layout, parts): (&'a Layout, &Block<'a>),
         names: &Names,
         in_hex: bool,
+        below: &str,
     ) -> Result<String, PageError> {
         let finding = finding(parts);
         let mut rows = String::new();
@@ -252,7 +259,7 @@ impl<'a> Entries<'a> {
         };
         let title = escape(&layout.title.value);
         let head = format!("{title} {}", classed("span", "size", size));
-        let inner = summary + &strip + &classed("ul", "wire", rows);
+        let inner = summary + &strip + &classed("ul", "wire", rows) + below;
         Ok(if layout.front.attributes.has(AttributeWord::Folded) {
             let head = classed("summary", "head", head);
             classed("details", "msg group", head + &inner)
@@ -319,7 +326,11 @@ impl<'a> Entries<'a> {
     }
 
     /// The examples of a format, taken apart, in a fold. Those of a region with one rectangle or none are drawn, and open.
-    fn format_examples(&self, name: &str) -> Result<Vec<String>, PageError> {
+    fn format_examples(
+        &self,
+        name: &str,
+        first: Option<&Block<'a>>,
+    ) -> Result<Vec<String>, PageError> {
         let (mut drawn, mut shown) = (Vec::new(), Vec::new());
         for (vector, data) in examples(self.layouts, name)? {
             let pieces = read_format(self.layouts, name, data)?;
@@ -349,7 +360,11 @@ impl<'a> Entries<'a> {
             if vector.message.is_some() {
                 caption += " The port names are set to 0.";
             }
-            shown.push(classed("p", "note", caption) + &blocks);
+            let value = match first {
+                Some(first) => self.record_value(name, first, &pieces)?,
+                None => String::new(),
+            };
+            shown.push(classed("p", "note", caption) + &blocks + &value);
         }
         if !shown.is_empty() {
             let summary = tag("summary", title(shown.len()));

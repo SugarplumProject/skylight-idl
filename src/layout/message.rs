@@ -6,6 +6,7 @@ use super::{ItemType, Items, Layouts, Misfit, limited, limited_integer, padded};
 use crate::ast::{Answer, Field, FieldType, List, Routine};
 use crate::definitions::Way;
 use crate::diagnostic::Diagnostic;
+use crate::rust_names;
 use crate::words::{AttributeWord, GenericType, NumberType, PlainType, TypeKind};
 
 /// What a part of a message is.
@@ -333,7 +334,7 @@ impl<'a> Builder<'a> {
 
     fn name_of(&self, field: &Field) -> String {
         let name = field.name.as_ref().map(|name| name.value.clone());
-        name.unwrap_or_else(|| format!("unknown_{}", self.at))
+        name.unwrap_or_else(|| rust_names::nameless(self.at))
     }
 
     /// A field of a fixed size, and the padding behind it.

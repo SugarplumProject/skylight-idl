@@ -2,7 +2,8 @@
 
 use super::{Integer, Text};
 use crate::source::Span;
-use crate::words::{AttributeWord, Evidence, Limit, NameSource};
+use crate::value::Value;
+use crate::words::{AttributeWord, Evidence, Limit, NameSource, NumberType};
 
 /// Something with its place.
 #[derive(Clone, Copy, Debug)]
@@ -29,6 +30,33 @@ pub enum NoneValue {
     Integer(Integer),
     /// The smallest or the largest one that the number can have. For a float it is a finite one.
     Limit(Limit),
+}
+
+impl NoneValue {
+    /// The value, for a number of this kind.
+    #[must_use]
+    pub fn of(&self, number: NumberType) -> Value {
+        let of = |least: i128, most: i128| match self {
+            Self::Integer(integer) => Value::Integer(integer.value),
+            Self::Limit(Limit::Min) => Value::Integer(least),
+            Self::Limit(Limit::Max) => Value::Integer(most),
+        };
+        let of_float = |most: f64| match self {
+            Self::Integer(integer) => Value::Float(integer.value as f64),
+            Self::Limit(Limit::Min) => Value::Float(-most),
+            Self::Limit(Limit::Max) => Value::Float(most),
+        };
+        match number {
+            NumberType::U8 => of(0, u8::MAX.into()),
+            NumberType::U16 => of(0, u16::MAX.into()),
+            NumberType::U32 => of(0, u32::MAX.into()),
+            NumberType::U64 => of(0, u64::MAX.into()),
+            NumberType::I32 => of(i32::MIN.into(), i32::MAX.into()),
+            NumberType::I64 => of(i64::MIN.into(), i64::MAX.into()),
+            NumberType::F32 => of_float(f32::MAX.into()),
+            NumberType::F64 => of_float(f64::MAX),
+        }
+    }
 }
 
 /// An attribute other than the evidence (A3).

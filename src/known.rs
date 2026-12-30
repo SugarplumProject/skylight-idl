@@ -52,6 +52,12 @@ pub(crate) fn records_of<'d>(
     Some(records)
 }
 
+/// Whether a format is a record in an event stream.
+#[cfg(feature = "book")]
+pub(crate) fn is_record(format: &str) -> bool {
+    events::RecordKind::of_format(format).is_some()
+}
+
 /// The fields of an event by their keys.
 pub(crate) fn event_fields(definitions: &Definitions) -> BTreeMap<i128, &Field> {
     let layouts = definitions

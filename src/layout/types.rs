@@ -312,7 +312,7 @@ impl<'a> Types<'a> {
     }
 
     /// Whether numbers of this type are shown in hexadecimal, if its definition says it.
-    pub(super) fn is_hex(&self, ty: &ItemType<'_>) -> Option<bool> {
+    pub(crate) fn is_hex(&self, ty: &ItemType<'_>) -> Option<bool> {
         self.definition(ty)?.front.attributes.hex()
     }
 

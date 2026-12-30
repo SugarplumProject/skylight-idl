@@ -3,6 +3,7 @@
 use super::{Items, Layouts, Misfit, limited, limited_integer};
 use crate::ast::{self, Field, FieldType, NoneValue};
 use crate::diagnostic::Diagnostic;
+use crate::rust_names;
 
 /// A field of a layout. One with only a key has the rest from the format with the fields of an event.
 #[derive(Clone, Copy, Debug)]
@@ -136,7 +137,7 @@ impl<'a> Layouts<'a> {
         let name = |place: Option<i128>| {
             let of_place = || {
                 let place = place.map_or_else(|| "later".to_owned(), |place| place.to_string());
-                format!("unknown_{place}")
+                rust_names::nameless(place)
             };
             field.name().map_or_else(of_place, str::to_owned)
         };

@@ -62,6 +62,7 @@ impl<'a> Entries<'a> {
             inner += &strip(&cells, "byte");
             inner += &self.rows(name, way, message, names)?;
         }
+        inner += &self.declaration(name, way, message)?;
         inner += &self.examples(routine, way)?;
         let arrow = with("span", &[("class", "dir"), ("aria-hidden", "true")], arrow);
         let head = format!("{arrow} {title} {}", classed("span", "size", size));

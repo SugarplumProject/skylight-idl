@@ -39,6 +39,7 @@ mod old_words;
 pub mod parser;
 mod pieces;
 pub mod recordings;
+pub mod rust_names;
 pub mod source;
 pub mod value;
 pub mod words;

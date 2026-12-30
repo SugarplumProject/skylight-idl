@@ -8,10 +8,10 @@ use super::marks::{legend, with_marks};
 use super::notes::{self, Note};
 use super::show::{Entries, topic, words};
 use super::{Options, PageError, not_typed};
-use crate::ast::Format;
 use crate::definitions::{Definitions, Table};
+use crate::known::is_record;
 use crate::layout::Layouts;
-use crate::words::{Evidence, FormatKind};
+use crate::words::Evidence;
 
 /// A page as somebody wrote it.
 #[derive(Clone, Debug)]
@@ -40,13 +40,6 @@ const fn switch() -> &'static str {
     "<fieldset class=\"view\"><legend>Show messages as</legend>\
      <label><input type=\"radio\" name=\"view\" value=\"bytes\" class=\"view-bytes\" checked><span>Bytes</span></label>\
      <label><input type=\"radio\" name=\"view\" value=\"rust\" class=\"view-rust\"><span>Rust</span></label></fieldset>"
-}
-
-/// Whether a format has a second view.
-fn has_rust_view(format: &Format) -> bool {
-    let first = format.layouts().next();
-    let first = first.and_then(|layout| layout.fields.values().next());
-    format.kind == FormatKind::Record && first.is_some_and(|field| field.key.is_none())
 }
 
 impl<'a> Site<'a> {
@@ -137,6 +130,7 @@ impl<'a> Site<'a> {
         let entries = Entries {
             layouts: self.layouts,
             view,
+            rust_docs: self.options.rust_docs.as_deref(),
         };
         let legend = || legend(&view).map_err(in_page);
         let marked = with_marks(&page.content);
@@ -192,10 +186,7 @@ impl<'a> Site<'a> {
         for (index, line) in lines.iter().enumerate() {
             has_views |= match Directive::read(line) {
                 Some(Directive::Routine(_)) => true,
-                Some(Directive::Format(name)) => {
-                    let format = self.layouts.definitions.formats.get(name);
-                    format.is_some_and(|format| has_rust_view(&format.content))
-                }
+                Some(Directive::Format(name)) => is_record(name),
                 _ => continue,
             };
             first = first.or(Some(index));

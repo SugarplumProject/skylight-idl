@@ -22,6 +22,8 @@ pub struct Options {
     /// routines that were seen and have no definition.
     #[serde(default)]
     pub topics: IndexMap<String, String>,
+    /// The page of the documentation of our Rust code that can be searched. Without it the Rust view of a message has no link.
+    pub rust_docs: Option<String>,
     /// The words that an "Our server" note can start with.
     #[serde(default)]
     pub statuses: Vec<String>,

@@ -32,6 +32,7 @@ mod options;
 mod panels;
 mod parts;
 mod routines;
+mod rust_view;
 mod said;
 mod show;
 mod site;

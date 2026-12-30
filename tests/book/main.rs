@@ -3,6 +3,7 @@
 mod entries;
 mod lists;
 mod mistakes;
+mod rust_view;
 
 use serde_json::{Value, json};
 use skylight_idl::book::{BookError, preprocess, supports};
@@ -34,6 +35,8 @@ const FORMATS: [(&str, &str); 7] = [
 /// A book, with the paths of its pages and their texts.
 #[derive(Clone)]
 struct Book {
+    /// The folder that has the definitions.
+    root: String,
     pages: Vec<(String, String)>,
     options: Value,
 }
@@ -64,6 +67,7 @@ impl Book {
             ("formats.md", format!("# Formats\n\n{}", formats.concat())),
         ];
         Self {
+            root: ROOT.to_owned(),
             pages: pages.map(|(path, text)| (path.to_owned(), text)).to_vec(),
             options,
         }
@@ -91,7 +95,7 @@ impl Book {
             json!({"Chapter": {"name": format!("The page {path}"), "content": text, "path": path, "sub_items": []}})
         });
         json!([
-            {"root": ROOT, "config": {"preprocessor": {"definitions": self.options}}, "renderer": "html"},
+            {"root": self.root, "config": {"preprocessor": {"definitions": self.options}}, "renderer": "html"},
             {"items": chapters.collect::<Vec<_>>(), "other": 1.0},
         ])
     }

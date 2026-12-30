@@ -15,6 +15,8 @@ use crate::words::{Evidence, NumberType, PlainType, Word};
 pub(super) struct Entries<'a> {
     pub(super) layouts: &'a Layouts<'a>,
     pub(super) view: View<'a>,
+    /// The documentation of our Rust code, for a search in it.
+    pub(super) rust_docs: Option<&'a str>,
 }
 
 /// The names of fields that a text can have in backticks. It then shows them as the panels do.
